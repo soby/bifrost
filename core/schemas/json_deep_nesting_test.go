@@ -554,7 +554,32 @@ func TestZeroDepthScansOnNormalLargeTraffic(t *testing.T) {
 		t.Fatalf("BifrostResponsesResponse 128 KiB triggered %d depth scans, want 0", scans)
 	}
 
-	// 5. Sanity check that the scan hook fires on genuinely deep input.
+	// 5. 128 KiB 3-message request with array content blocks (matches the
+	// Anthropic/Chat try-string-first union shape on every message).
+	msgPart := strings.Repeat("d", 44<<10)
+	multiMsgBody := []byte(`{"model":"claude-sonnet-4-5-20250929","max_tokens":1024,"messages":[` +
+		`{"role":"user","content":[{"type":"text","text":"` + msgPart + `"}]},` +
+		`{"role":"assistant","content":[{"type":"text","text":"` + msgPart + `"}]},` +
+		`{"role":"user","content":[{"type":"text","text":"` + msgPart + `"}]}]}`)
+	var multiMsg struct {
+		Model     string `json:"model"`
+		MaxTokens int    `json:"max_tokens"`
+		Messages  []struct {
+			Role    string             `json:"role"`
+			Content ChatMessageContent `json:"content"`
+		} `json:"messages"`
+	}
+	if err := Unmarshal(multiMsgBody, &multiMsg); err != nil {
+		t.Fatalf("3-message array request Unmarshal error = %v", err)
+	}
+	if len(multiMsg.Messages) != 3 {
+		t.Fatalf("3-message array request len(Messages) = %d, want 3", len(multiMsg.Messages))
+	}
+	if scans != 0 {
+		t.Fatalf("3-message array request 128 KiB triggered %d depth scans, want 0", scans)
+	}
+
+	// 6. Sanity check that the scan hook fires on genuinely deep input.
 	var deepOut any
 	if err := Unmarshal(nestedObjectJSON(5000, `1`), &deepOut); err != nil {
 		t.Fatalf("deep Unmarshal error = %v", err)

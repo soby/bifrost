@@ -15,7 +15,8 @@ import (
 	"github.com/bytedance/sonic/decoder"
 )
 
-// onDepthScan is an optional test hook invoked when exceedsNestingDepth runs.
+// onDepthScan is an optional package-global test hook invoked when
+// exceedsNestingDepth runs. Tests that set it must not call t.Parallel.
 var onDepthScan func()
 
 // sonicMaxDecodeDepth is the maximum container nesting depth that sonic accepts
