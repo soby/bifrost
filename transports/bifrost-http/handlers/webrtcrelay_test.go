@@ -15,10 +15,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestWebRTCRelayCloseDrainsBrowserMessages(t *testing.T) {
-	if logger == nil {
-		SetLogger(&mockLogger{})
-	}
+// Use a local network when the test only needs a pair of connected peers.
+// Host ICE candidates depend on the interfaces available on the test machine.
+func virtualWebRTCPair(t *testing.T, filter vnet.ChunkFilter) (*webrtc.PeerConnection, *webrtc.PeerConnection) {
+	t.Helper()
 	router, err := vnet.NewRouter(&vnet.RouterConfig{CIDR: "192.0.2.0/24", LoggerFactory: logging.NewDefaultLoggerFactory()})
 	require.NoError(t, err)
 	newPeer := func(ip string) *webrtc.PeerConnection {
@@ -32,12 +32,22 @@ func TestWebRTCRelayCloseDrainsBrowserMessages(t *testing.T) {
 		require.NoError(t, err)
 		return pc
 	}
-	sender, browser := newPeer("192.0.2.1"), newPeer("192.0.2.2")
-	var blockPackets atomic.Bool
-	router.AddChunkFilter(func(vnet.Chunk) bool { return !blockPackets.Load() })
+	first, second := newPeer("192.0.2.1"), newPeer("192.0.2.2")
+	if filter != nil {
+		router.AddChunkFilter(filter)
+	}
 	require.NoError(t, router.Start())
 	t.Cleanup(func() { _ = router.Stop() })
-	t.Cleanup(func() { _ = browser.Close(); _ = sender.Close() })
+	t.Cleanup(func() { _ = second.Close(); _ = first.Close() })
+	return first, second
+}
+
+func TestWebRTCRelayCloseDrainsBrowserMessages(t *testing.T) {
+	if logger == nil {
+		SetLogger(&mockLogger{})
+	}
+	var blockPackets atomic.Bool
+	sender, browser := virtualWebRTCPair(t, func(vnet.Chunk) bool { return !blockPackets.Load() })
 	t.Cleanup(func() { blockPackets.Store(false) })
 	received := make(chan string, 1)
 	browser.OnDataChannel(func(dc *webrtc.DataChannel) {

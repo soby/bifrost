@@ -317,6 +317,10 @@ func newWebRTCTestPeer(t *testing.T) *webrtcTestPeer {
 	pc, err := webrtc.NewPeerConnection(webrtc.Configuration{})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = pc.Close() })
+	return webRTCTestPeerFor(pc)
+}
+
+func webRTCTestPeerFor(pc *webrtc.PeerConnection) *webrtcTestPeer {
 	return &webrtcTestPeer{pc: pc, messages: make(chan string, 64), opened: make(chan struct{})}
 }
 
@@ -504,8 +508,9 @@ func TestLiveWebRTCTransportCloseDrainsReceivedUsage(t *testing.T) {
 		{name: "browser left before final usage", frames: []string{`{"type":"session.closed","usage":{"seconds":97}}`}, seconds: 97, closed: true, browserGone: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			provider := newWebRTCTestPeer(t)
-			receiver := newWebRTCTestPeer(t)
+			providerPC, receiverPC := virtualWebRTCPair(t, nil)
+			provider := webRTCTestPeerFor(providerPC)
+			receiver := webRTCTestPeerFor(receiverPC)
 			provider.pc.OnDataChannel(provider.bind)
 			runner := &fakeLiveRunner{}
 			meter := newTestLiveMeter(runner)
