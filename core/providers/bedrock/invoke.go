@@ -73,17 +73,16 @@ var bedrockInvokeRequestKnownFields = map[string]bool{
 func (r *BedrockInvokeRequest) UnmarshalJSON(data []byte) error {
 	// Create an alias to avoid infinite recursion
 	type Alias BedrockInvokeRequest
-	aux := &struct {
-		*Alias
+	var aux struct {
+		Alias
 		// Override Messages to use raw JSON for AI21 normalization
 		Messages json.RawMessage `json:"messages,omitempty"`
-	}{
-		Alias: (*Alias)(r),
 	}
 
-	if err := schemas.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*r = BedrockInvokeRequest(aux.Alias)
 
 	// Normalize messages: handle AI21 Jamba where content can be a plain string
 	if len(aux.Messages) > 0 {
@@ -161,7 +160,7 @@ func (r *BedrockInvokeRequest) UnmarshalJSON(data []byte) error {
 // plain-text input is left byte-for-byte equivalent to the previous behavior.
 func (b *BedrockContentBlock) UnmarshalJSON(data []byte) error {
 	type Alias BedrockContentBlock
-	aux := &struct {
+	var aux struct {
 		Type   *string `json:"type,omitempty"`
 		Source *struct {
 			MediaType string `json:"media_type,omitempty"`
@@ -175,14 +174,13 @@ func (b *BedrockContentBlock) UnmarshalJSON(data []byte) error {
 		IsError   *bool           `json:"is_error,omitempty"`
 		Thinking  *string         `json:"thinking,omitempty"`
 		Signature *string         `json:"signature,omitempty"`
-		*Alias
-	}{
-		Alias: (*Alias)(b),
+		Alias
 	}
 
-	if err := schemas.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*b = BedrockContentBlock(aux.Alias)
 
 	if aux.Type == nil {
 		// Already Converse-shaped (or a coincidentally-matching plain-text block).

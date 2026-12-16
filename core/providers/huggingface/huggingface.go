@@ -1195,7 +1195,7 @@ func (provider *HuggingFaceProvider) ImageGenerationStream(ctx *schemas.BifrostC
 
 			jsonData := string(data)
 
-			// Quick check for error/message fields (allocation-free using sonic.GetFromString)
+			// Quick check for error/message fields via schemas.HasFieldFromString
 			if schemas.HasFieldFromString(jsonData, "error") || schemas.HasFieldFromString(jsonData, "message") {
 				// Only unmarshal when we know there might be an error
 				var errorResp HuggingFaceResponseError
@@ -1584,7 +1584,7 @@ func (provider *HuggingFaceProvider) ImageEditStream(ctx *schemas.BifrostContext
 
 			jsonData := string(data)
 
-			// Quick check for error/message fields (allocation-free using sonic.GetFromString)
+			// Quick check for error/message fields via schemas.HasFieldFromString
 			if schemas.HasFieldFromString(jsonData, "error") || schemas.HasFieldFromString(jsonData, "message") {
 				// Only unmarshal when we know there might be an error
 				var errorResp HuggingFaceResponseError

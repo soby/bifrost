@@ -1035,13 +1035,7 @@ func (req *AnthropicMessageRequest) UnmarshalJSON(data []byte) error {
 	type Alias AnthropicMessageRequest
 
 	// First, unmarshal into the alias to populate all known fields
-	aux := &struct {
-		*Alias
-	}{
-		Alias: (*Alias)(req),
-	}
-
-	if err := schemas.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, (*Alias)(req)); err != nil {
 		return err
 	}
 

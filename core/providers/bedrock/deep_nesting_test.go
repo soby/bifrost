@@ -24,14 +24,19 @@ func TestDetectInvokeRequestTypeDeepNesting(t *testing.T) {
 	for _, depth := range []int{5000, 9000} {
 		deep := buildDeepBedrockObject(depth)
 
-		chatBody := []byte(`{"deep":` + deep + `,"messages":[{"role":"user","content":"hi"}]}`)
+		// The target field "messages" itself is nested past sonic's 4,096 limit.
+		chatBody := []byte(`{"messages":[{"role":"user","content":[{"type":"tool_use","id":"call_1","name":"deep","input":` + deep + `}]}]}`)
 		if got := DetectInvokeRequestType(chatBody, "anthropic.claude-3-5-sonnet-20241022-v2:0"); got != schemas.ResponsesRequest {
-			t.Fatalf("depth %d: DetectInvokeRequestType(messages) = %v, want %v", depth, got, schemas.ResponsesRequest)
+			t.Fatalf("depth %d: DetectInvokeRequestType(deep messages target) = %v, want %v", depth, got, schemas.ResponsesRequest)
 		}
 
-		embedBody := []byte(`{"deep":` + deep + `,"inputText":"hello"}`)
-		if got := DetectInvokeRequestType(embedBody, "amazon.titan-embed-text-v2:0"); got != schemas.EmbeddingRequest {
-			t.Fatalf("depth %d: DetectInvokeRequestType(inputText) = %v, want %v", depth, got, schemas.EmbeddingRequest)
+		// Direct BedrockInvokeRequest unmarshal with deep nested tool input.
+		var req BedrockInvokeRequest
+		if err := schemas.Unmarshal(chatBody, &req); err != nil {
+			t.Fatalf("depth %d: BedrockInvokeRequest Unmarshal error = %v", depth, err)
+		}
+		if len(req.Messages) != 1 {
+			t.Fatalf("depth %d: len(Messages) = %d, want 1", depth, len(req.Messages))
 		}
 	}
 }

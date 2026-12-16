@@ -821,7 +821,7 @@ func HandleOpenAITextCompletionStreaming(
 				}
 			} else {
 
-				// Quick check for error field (allocation-free using sonic.GetFromString)
+				// Quick check for error field via schemas.HasFieldFromString
 				if schemas.HasFieldFromString(jsonData, "error") {
 					// Only unmarshal when we know there's an error
 					var bifrostErr schemas.BifrostError
@@ -1605,7 +1605,7 @@ func HandleOpenAIChatCompletionStreaming(
 			}
 			jsonData := string(data)
 
-			// Quick check for error field (allocation-free using sonic.GetFromString)
+			// Quick check for error field via schemas.HasFieldFromString
 			if schemas.HasFieldFromString(jsonData, "error") {
 				// Only unmarshal when we know there's an error
 				var bifrostErr schemas.BifrostError
@@ -3126,7 +3126,7 @@ func HandleOpenAISpeechStreamRequest(
 			}
 			jsonData := string(data)
 
-			// Quick check for error field (allocation-free using sonic.GetFromString)
+			// Quick check for error field via schemas.HasFieldFromString
 			if schemas.HasFieldFromString(jsonData, "error") {
 				// Only unmarshal when we know there's an error
 				var bifrostErr schemas.BifrostError
@@ -3724,7 +3724,7 @@ func HandleOpenAITranscriptionStreamRequest(
 					return
 				}
 			} else {
-				// Quick check for error field (allocation-free using sonic.GetFromString)
+				// Quick check for error field via schemas.HasFieldFromString
 				if schemas.HasFieldFromString(jsonData, "error") {
 					// Only unmarshal when we know there's an error
 					var bifrostErrVal schemas.BifrostError
@@ -4199,7 +4199,7 @@ func HandleOpenAIImageGenerationStreaming(
 			}
 			jsonData := string(data)
 
-			// Quick check for error field (allocation-free using sonic.GetFromString)
+			// Quick check for error field via schemas.HasFieldFromString
 			if schemas.HasFieldFromString(jsonData, "error") {
 				// Only unmarshal when we know there's an error
 				var bifrostErr schemas.BifrostError
@@ -5936,7 +5936,7 @@ func HandleOpenAIImageEditStreamRequest(
 			}
 			jsonData := string(data)
 
-			// Quick check for error field (allocation-free using sonic.GetFromString)
+			// Quick check for error field via schemas.HasFieldFromString
 			if schemas.HasFieldFromString(jsonData, "error") {
 				// Only unmarshal when we know there's an error
 				var bifrostErr schemas.BifrostError

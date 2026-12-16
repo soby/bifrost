@@ -151,13 +151,7 @@ func (r *BedrockConverseRequest) UnmarshalJSON(data []byte) error {
 	type Alias BedrockConverseRequest
 
 	// First, unmarshal into the alias to populate all known fields
-	aux := &struct {
-		*Alias
-	}{
-		Alias: (*Alias)(r),
-	}
-
-	if err := schemas.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, (*Alias)(r)); err != nil {
 		return err
 	}
 

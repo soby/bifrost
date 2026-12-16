@@ -5,7 +5,7 @@ package schemas
 import (
 	"bytes"
 	"encoding/json"
-	"io"
+	"fmt"
 )
 
 // Marshal encodes v to JSON bytes using the standard library.
@@ -44,12 +44,12 @@ func UnmarshalUseNumber(data []byte, v interface{}) error {
 	if err := dec.Decode(v); err != nil {
 		return err
 	}
-	var trailing struct{}
-	if err := dec.Decode(&trailing); err != io.EOF {
-		if err == nil {
-			return &json.SyntaxError{Offset: dec.InputOffset()}
-		}
-		return err
+	rest := data[dec.InputOffset():]
+	for len(rest) > 0 && (rest[0] == ' ' || rest[0] == '\t' || rest[0] == '\r' || rest[0] == '\n') {
+		rest = rest[1:]
+	}
+	if len(rest) > 0 {
+		return fmt.Errorf("invalid character %q after top-level value", rest[0])
 	}
 	return nil
 }

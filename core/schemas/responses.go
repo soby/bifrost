@@ -302,16 +302,15 @@ type CacheMissReason struct {
 // and mirrors the top-level tool_usage onto usage, where pricing and logging read it.
 func (r *BifrostResponsesResponse) UnmarshalJSON(data []byte) error {
 	type Alias BifrostResponsesResponse
-	aux := &struct {
+	var aux struct {
 		CreatedAt   float64  `json:"created_at"`
 		CompletedAt *float64 `json:"completed_at"`
-		*Alias
-	}{
-		Alias: (*Alias)(r),
+		Alias
 	}
-	if err := Unmarshal(data, aux); err != nil {
+	if err := Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*r = BifrostResponsesResponse(aux.Alias)
 	r.CreatedAt = int(aux.CreatedAt)
 	if aux.CompletedAt != nil {
 		v := int(*aux.CompletedAt)
@@ -1725,16 +1724,15 @@ func (m *ResponsesMessage) UnmarshalJSON(data []byte) error {
 	}
 
 	type Alias ResponsesMessage
-	aux := &struct {
+	var aux struct {
 		Arguments json.RawMessage `json:"arguments,omitempty"`
-		*Alias
-	}{
-		Alias: (*Alias)(m),
+		Alias
 	}
 
-	if err := Unmarshal(data, aux); err != nil {
+	if err := Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*m = ResponsesMessage(aux.Alias)
 
 	m.setToolArguments(aux.Arguments)
 
@@ -4154,17 +4152,16 @@ type Interval struct {
 
 func (i *Interval) UnmarshalJSON(data []byte) error {
 	type Alias Interval
-	aux := &struct {
+	var aux struct {
 		StartTime *time.Time `json:"start_time,omitempty"`
 		EndTime   *time.Time `json:"end_time,omitempty"`
-		*Alias
-	}{
-		Alias: (*Alias)(i),
+		Alias
 	}
 
 	if err := Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*i = Interval(aux.Alias)
 
 	if !reflect.ValueOf(aux.StartTime).IsZero() {
 		i.StartTime = time.Time(*aux.StartTime)
