@@ -70,20 +70,37 @@ func startClientDisconnectWatcher(conn net.Conn, ctx context.Context, cancel con
 // the request has a BifrostContext: it ends when the client closes its socket (see
 // startClientDisconnectWatcher for what is detected), when the server shuts down, or when
 // cancel is called. The caller must call cancel when the work is done.
+// The returned context carries cancellation only. Value does not delegate
+// to the pooled RequestCtx, which can be reused as soon as the handler exits.
 func ClientDisconnectContext(ctx *fasthttp.RequestCtx) (context.Context, context.CancelFunc) {
-	parent := context.Context(ctx)
+	// Capture Done synchronously. WithCancel(ctx) can read it again from
+	// a goroutine after server shutdown has cleared the channel.
+	var shutdown <-chan struct{}
 	func() {
-		// Zero-value fasthttp.RequestCtx can panic on Done(); fall back safely.
-		defer func() {
-			if recover() != nil {
-				parent = context.Background()
-			}
-		}()
-		_ = ctx.Done()
+		// A zero-value RequestCtx has no server.
+		defer func() { _ = recover() }()
+		shutdown = ctx.Done()
 	}()
-	watched, cancel := context.WithCancel(parent)
+	watched, cancel := context.WithCancel(context.Background())
+	if shutdown != nil {
+		select {
+		case <-shutdown:
+			cancel()
+			return watched, cancel
+		default:
+			go forwardShutdown(shutdown, watched, cancel)
+		}
+	}
 	startClientDisconnectWatcher(ctx.Conn(), watched, cancel)
 	return watched, cancel
+}
+
+func forwardShutdown(shutdown <-chan struct{}, watched context.Context, cancel context.CancelFunc) {
+	select {
+	case <-shutdown:
+		cancel()
+	case <-watched.Done():
+	}
 }
 
 // rawConnOf unwraps TLS and returns the socket's raw handle, or nil when the

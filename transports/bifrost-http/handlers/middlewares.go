@@ -171,7 +171,26 @@ func webSocketPeer(conn *ws.Conn) (remote string) {
 // base-path middleware is added outermost only when server.base_path is
 // configured, so the default chain is unchanged.
 func ServerRootHandler(cors *CorsMiddleware, config *lib.Config, router fasthttp.RequestHandler) fasthttp.RequestHandler {
-	return BasePathRootHandler(config, SecurityHeadersMiddleware()(cors.Middleware()(RecoveryMiddleware(cors)(RequestDecompressionMiddleware(config)(router)))))
+	stream := HasPreBodyHook(config)
+	if stream {
+		router = parseAdmittedForm(config, router)
+	}
+	handler := RequestDecompressionMiddleware(config)(router)
+	if stream {
+		handler = admitRequestBody(config, handler)
+	}
+	root := BasePathRootHandler(config, SecurityHeadersMiddleware()(cors.Middleware()(RecoveryMiddleware(cors)(handler))))
+	if !stream {
+		return root
+	}
+	return func(ctx *fasthttp.RequestCtx) {
+		root(ctx)
+		// Includes early CORS responses and recovered panics. Unread input
+		// must never become the next request on a persistent connection.
+		if ctx.Request.IsBodyStream() && ctx.Request.Header.ContentLength() != 0 {
+			ctx.SetConnectionClose()
+		}
+	}
 }
 
 // BasePathRootHandler wraps a server's root handler with the base-path strip
@@ -539,13 +558,14 @@ func decompressionAllowance(compressedLen, maxRequestBodyBytes int) int {
 //     with decompression bomb protection via MaxRequestBodySizeMB.
 //
 // This middleware wraps the router, so it runs before route matching and before every auth
-// middleware, for anyone who can reach the listener. The work it does must therefore stay in
+// middleware except an optional pre-body hook. The work it does must stay in
 // proportion to what the caller sent: the cap alone is the wire cap too, and lets a few hundred
 // bytes become a 100 MiB buffer. Two bounds keep it proportional. Each body may expand only to
 // its decompressionAllowance, and the bytes buffered decompressions hold are charged to a
 // process-wide budget for the life of the request, so buffers cannot stack up without bound.
 //
-// A request the budget cannot cover waits for it; it is not refused. The wait ends when other
+// A pre-body hook can supply a budget that charges the decoded bytes as they arrive.
+// Otherwise a request the shared budget cannot cover waits for it. The wait ends when other
 // requests return their bytes, or when the request itself ends: its client closes the
 // connection, or the server shuts down. So that waiting requests can never hold the budget
 // between them while each waits for more, a body takes its whole allowance in one step before
@@ -607,20 +627,24 @@ func requestDecompressionMiddleware(config *lib.Config, waitContext func(*fastht
 			// Buffered path: small compressed request — materialize fully. The body is in hand
 			// now, so the allowance follows its real length rather than the declared one.
 			allowed = decompressionAllowance(len(ctx.Request.Body()), maxRequestBodyBytes)
+			a := admission(ctx)
+			charge := a.budget()
 			held := int64(allowed)
-			if err := reserveDecompressionBudget(ctx, budget, held, waitContext); err != nil {
-				// The wait ended with the request: its client is gone or the server is
-				// shutting down. Nothing was taken from the budget.
+			if charge == nil {
+				if err := reserveDecompressionBudget(ctx, budget, held, waitContext); err != nil {
+					SendError(ctx, fasthttp.StatusServiceUnavailable, "request ended while waiting to decompress its body")
+					return
+				}
+				defer func() { budget.Release(held) }()
+			}
+			body, err := decodeRequestBody(&ctx.Request, allowed, a)
+			if errors.Is(err, errBodyBudgetWait) {
 				SendError(ctx, fasthttp.StatusServiceUnavailable, "request ended while waiting to decompress its body")
 				return
 			}
-			defer func() { budget.Release(held) }()
-			body, err := decodeRequestBodyWithLimit(&ctx.Request, allowed)
-			// Keep only what the body inflated to (nothing, when decoding failed) for the
-			// rest of the request.
-			if inflated := int64(len(body)); inflated < held {
-				budget.Release(held - inflated)
-				held = inflated
+			if charge == nil && int64(len(body)) < held {
+				budget.Release(held - int64(len(body)))
+				held = int64(len(body))
 			}
 			if errors.Is(err, errRequestBodyTooLarge) {
 				refuseExpansion(len(ctx.Request.Body()))
@@ -635,7 +659,11 @@ func requestDecompressionMiddleware(config *lib.Config, waitContext func(*fastht
 				return
 			}
 
+			compressedCap := cap(ctx.Request.Body())
 			ctx.Request.SetBodyRaw(body)
+			if charge != nil {
+				charge.Refund(int64(compressedCap))
+			}
 			ctx.Request.Header.Del(fasthttp.HeaderContentEncoding)
 			ctx.Request.Header.Del(fasthttp.HeaderContentLength)
 			next(ctx)
@@ -737,8 +765,7 @@ func reserveDecompressionBudget(ctx *fasthttp.RequestCtx, budget *semaphore.Weig
 	return budget.Acquire(waitCtx, n)
 }
 
-// decodeRequestBodyWithLimit decodes the request body with a limit on the size of the body.
-func decodeRequestBodyWithLimit(req *fasthttp.Request, maxRequestBodyBytes int) ([]byte, error) {
+func decodeRequestBody(req *fasthttp.Request, maxRequestBodyBytes int, a *bodyAdmission) ([]byte, error) {
 	encoding := strings.ToLower(strings.TrimSpace(string(req.Header.ContentEncoding())))
 	bodyReader := bytes.NewReader(req.Body())
 
@@ -753,6 +780,13 @@ func decodeRequestBodyWithLimit(req *fasthttp.Request, maxRequestBodyBytes int) 
 	}
 	defer cleanup()
 
+	if a.budget() != nil {
+		body, err := a.read(reader, -1, maxRequestBodyBytes)
+		if errors.Is(err, fasthttp.ErrBodyTooLarge) {
+			return nil, errRequestBodyTooLarge
+		}
+		return body, err
+	}
 	body, err := io.ReadAll(newLimitedBodyReader(reader, maxRequestBodyBytes))
 	if err != nil {
 		return nil, err
@@ -799,7 +833,8 @@ func newDecompressReader(r io.Reader, encoding string) (io.Reader, func(), error
 // upstream identity header, say). Everything else belongs in TransportInterceptorMiddleware, which
 // runs after authentication and can see the resolved caller.
 //
-// The phase carries the same request shape as TransportInterceptorMiddleware, body included, so a
+// Unless every plugin opts into pre-body admission, this phase carries the
+// same request shape as TransportInterceptorMiddleware, body included, so a
 // hook can move between the two by renaming. That means the body is snapshotted before the caller
 // is authenticated: a request authentication goes on to reject has already been copied once here.
 // Large payloads are still skipped — fasthttpToHTTPRequest honours the large-payload threshold, so
@@ -823,10 +858,8 @@ func TransportPreAuthInterceptorMiddleware(config *lib.Config) schemas.BifrostHT
 			if config.ModelCatalog != nil {
 				bifrostCtx.SetValue(schemas.BifrostContextKeyModelCatalog, config.ModelCatalog)
 			}
-			// Acquire pooled request
-			req := schemas.AcquireHTTPRequest()
+			req := transportRequest(ctx, borrowBodies(ctx, plugins))
 			defer schemas.ReleaseHTTPRequest(req)
-			fasthttpToHTTPRequest(ctx, req)
 			// Run plugin pre-auth interceptors
 			for _, plugin := range plugins {
 				pluginName := plugin.GetName()
@@ -844,7 +877,7 @@ func TransportPreAuthInterceptorMiddleware(config *lib.Config) schemas.BifrostHT
 				if resp != nil {
 					// Short-circuit with response — drain plugin logs before returning
 					appendTransportPluginLogs(ctx, bifrostCtx.DrainPluginLogs())
-					applyHTTPResponseToCtx(ctx, resp)
+					applyHTTPResponseToCtx(ctx, resp, false)
 					_ = runTransportResponseHeadersHooks(ctx, plugins, bifrostCtx, req)
 					return
 				}
@@ -905,10 +938,12 @@ func TransportInterceptorMiddleware(config *lib.Config) schemas.BifrostHTTPMiddl
 			if config.ModelCatalog != nil {
 				bifrostCtx.SetValue(schemas.BifrostContextKeyModelCatalog, config.ModelCatalog)
 			}
-			// Acquire pooled request
-			req := schemas.AcquireHTTPRequest()
+			borrow := borrowBodies(ctx, plugins)
+			req := transportRequest(ctx, borrow)
 			defer schemas.ReleaseHTTPRequest(req)
-			fasthttpToHTTPRequest(ctx, req)
+			if borrow {
+				req.Body = ctx.Request.Body()
+			}
 			// Run plugin interceptors
 			for _, plugin := range plugins {
 				pluginName := plugin.GetName()
@@ -928,7 +963,7 @@ func TransportInterceptorMiddleware(config *lib.Config) schemas.BifrostHTTPMiddl
 				if resp != nil {
 					// Short-circuit with response — drain plugin logs before returning
 					appendTransportPluginLogs(ctx, bifrostCtx.DrainPluginLogs())
-					applyHTTPResponseToCtx(ctx, resp)
+					applyHTTPResponseToCtx(ctx, resp, false)
 					_ = runTransportResponseHeadersHooks(ctx, plugins, bifrostCtx, req)
 					return
 				}
@@ -939,6 +974,14 @@ func TransportInterceptorMiddleware(config *lib.Config) schemas.BifrostHTTPMiddl
 			// Apply modifications back to fasthttp context. A plugin that rewrote the method
 			// or path has already been failed with 409; running the handler anyway would
 			// serve a response the transport just rejected.
+			if borrow && req.Body != nil {
+				// Keep a parsed form while its bytes are unchanged.
+				if !bytes.Equal(req.Body, ctx.Request.Body()) {
+					ctx.Request.ReleaseBody(0)
+					ctx.Request.SetBodyRaw(req.Body)
+				}
+				req.Body = nil
+			}
 			if !applyHTTPRequestToCtx(ctx, req) {
 				_ = runTransportResponseHeadersHooks(ctx, plugins, bifrostCtx, req)
 				return
@@ -1168,12 +1211,12 @@ func runTransportPostHooks(ctx *fasthttp.RequestCtx, plugins []schemas.HTTPTrans
 	shouldApplyShortCircuit := applyResponse
 	httpResp := schemas.AcquireHTTPResponse()
 	defer schemas.ReleaseHTTPResponse(httpResp)
-	fasthttpResponseToHTTPResponse(ctx, httpResp)
+	borrow := borrowBodies(ctx, plugins)
+	fasthttpResponseToHTTPResponse(ctx, httpResp, borrow)
 
 	// Build request from current fasthttp state (original pooled req may have been released)
-	req := schemas.AcquireHTTPRequest()
+	req := transportRequest(ctx, borrow)
 	defer schemas.ReleaseHTTPRequest(req)
-	fasthttpToHTTPRequest(ctx, req)
 
 	// Run http post-hooks in reverse order
 	for i := len(plugins) - 1; i >= 0; i-- {
@@ -1189,7 +1232,7 @@ func runTransportPostHooks(ctx *fasthttp.RequestCtx, plugins []schemas.HTTPTrans
 			// Drain plugin logs before returning on error
 			appendTransportPluginLogs(ctx, bifrostCtx.DrainPluginLogs())
 			if shouldApplyShortCircuit {
-				applyHTTPResponseToCtx(ctx, httpResp)
+				applyHTTPResponseToCtx(ctx, httpResp, borrow)
 			}
 			return fmt.Errorf("transport post-hook plugin %s: %w", pluginName, err)
 		}
@@ -1197,7 +1240,7 @@ func runTransportPostHooks(ctx *fasthttp.RequestCtx, plugins []schemas.HTTPTrans
 	// Drain post-hook plugin logs and merge with the earlier phases' logs
 	appendTransportPluginLogs(ctx, bifrostCtx.DrainPluginLogs())
 	if shouldApplyShortCircuit {
-		applyHTTPResponseToCtx(ctx, httpResp)
+		applyHTTPResponseToCtx(ctx, httpResp, borrow)
 	}
 	return nil
 }
@@ -1259,7 +1302,19 @@ func runTransportPostHooksCaptured(capturedReq *schemas.HTTPRequest, capturedRes
 
 // getBifrostContextFromFastHTTP gets or creates a BifrostContext from fasthttp context.
 func getBifrostContextFromFastHTTP(ctx *fasthttp.RequestCtx) *schemas.BifrostContext {
+	if a := admission(ctx); a != nil {
+		return a.hooks
+	}
 	return schemas.NewBifrostContext(ctx, schemas.NoDeadline)
+}
+
+func transportRequest(ctx *fasthttp.RequestCtx, metadataOnly bool) *schemas.HTTPRequest {
+	if metadataOnly {
+		return lib.BuildHTTPRequestFromFastHTTP(ctx)
+	}
+	req := schemas.AcquireHTTPRequest()
+	fasthttpToHTTPRequest(ctx, req)
+	return req
 }
 
 // fasthttpToHTTPRequest populates a pooled HTTPRequest from fasthttp context.
@@ -1337,8 +1392,8 @@ func applyHTTPRequestToCtx(ctx *fasthttp.RequestCtx, req *schemas.HTTPRequest) b
 	for key, value := range req.Query {
 		ctx.Request.URI().QueryArgs().Set(key, value)
 	}
-	// Apply body if set
-	if req.Body != nil {
+	// Keep the original parsed multipart form for unchanged snapshots.
+	if req.Body != nil && (admission(ctx) == nil || !bytes.Equal(req.Body, ctx.Request.Body())) {
 		ctx.Request.SetBody(req.Body)
 	}
 	return true
@@ -1360,18 +1415,23 @@ func appendTransportPluginLogs(ctx *fasthttp.RequestCtx, logs []schemas.PluginLo
 }
 
 // applyHTTPResponseToCtx writes a short-circuit response to fasthttp context.
-func applyHTTPResponseToCtx(ctx *fasthttp.RequestCtx, resp *schemas.HTTPResponse) {
+func applyHTTPResponseToCtx(ctx *fasthttp.RequestCtx, resp *schemas.HTTPResponse, borrow bool) {
 	ctx.SetStatusCode(resp.StatusCode)
 	for key, value := range resp.Headers {
 		ctx.Response.Header.Set(key, value)
 	}
 	if resp.Body != nil {
-		ctx.SetBody(resp.Body)
+		if borrow && !ctx.Response.IsBodyStream() {
+			ctx.Response.ReleaseBody(0)
+			ctx.Response.SetBodyRaw(resp.Body)
+		} else {
+			ctx.SetBody(resp.Body)
+		}
 	}
 }
 
 // fasthttpResponseToHTTPResponse populates a pooled HTTPResponse from fasthttp context.
-func fasthttpResponseToHTTPResponse(ctx *fasthttp.RequestCtx, resp *schemas.HTTPResponse) {
+func fasthttpResponseToHTTPResponse(ctx *fasthttp.RequestCtx, resp *schemas.HTTPResponse, borrow bool) {
 	resp.StatusCode = ctx.Response.StatusCode()
 	for key, value := range ctx.Response.Header.All() {
 		resp.Headers[string(key)] = string(value)
@@ -1413,6 +1473,10 @@ func fasthttpResponseToHTTPResponse(ctx *fasthttp.RequestCtx, resp *schemas.HTTP
 		}
 	}
 	body := ctx.Response.Body()
+	if borrow {
+		resp.Body = body
+		return
+	}
 	if len(body) > 0 {
 		resp.Body = make([]byte, len(body))
 		copy(resp.Body, body)

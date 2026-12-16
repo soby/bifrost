@@ -21,6 +21,8 @@ type DynamicPlugin struct {
 	getName func() string
 	cleanup func() error
 
+	httpTransportPreBodyHook func(*schemas.BifrostContext, *schemas.HTTPRequest) (*schemas.HTTPResponse, error)
+
 	// HTTPTransportPlugin, pre-auth phase (optional). Forward-compat: new .so plugins can export
 	// HTTPTransportPreAuthHook to run before the transport authenticates the request.
 	// Plugins predating the hook leave it nil and are skipped by the pre-auth phase.
@@ -76,6 +78,14 @@ func (dp *DynamicPlugin) GetName() string {
 // Cleanup is invoked by core/bifrost.go during plugin unload, reload, and shutdown (BasePlugin interface)
 func (dp *DynamicPlugin) Cleanup() error {
 	return dp.cleanup()
+}
+
+// HTTPTransportPreBodyHook runs before the request body is materialized.
+func (dp *DynamicPlugin) HTTPTransportPreBodyHook(ctx *schemas.BifrostContext, req *schemas.HTTPRequest) (*schemas.HTTPResponse, error) {
+	if dp.httpTransportPreBodyHook == nil {
+		return nil, nil
+	}
+	return dp.httpTransportPreBodyHook(ctx, req)
 }
 
 // HTTPTransportPreAuthHook intercepts HTTP requests at the transport layer before the transport
