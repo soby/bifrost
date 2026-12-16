@@ -223,6 +223,19 @@ func TestDynamicPluginLifecycle(t *testing.T) {
 	})
 }
 
+func TestPreBodyHookRequiresExportedSymbol(t *testing.T) {
+	dp := &DynamicPlugin{}
+	require.Nil(t, AsHTTPTransportPreBodyPlugin(dp))
+	dp.httpTransportPreBodyHook = func(*schemas.BifrostContext, *schemas.HTTPRequest) (*schemas.HTTPResponse, error) {
+		return &schemas.HTTPResponse{StatusCode: 403}, nil
+	}
+	p := AsHTTPTransportPreBodyPlugin(AsHTTPTransportPlugin(dp))
+	require.Same(t, dp, p)
+	resp, err := p.HTTPTransportPreBodyHook(nil, nil)
+	require.NoError(t, err)
+	require.Equal(t, 403, resp.StatusCode)
+}
+
 func TestAsHTTPTransportPluginRecognizesResponseHeadersOnlyDynamicPlugin(t *testing.T) {
 	dp := &DynamicPlugin{
 		httpTransportResponseHeadersHook: func(_ *schemas.BifrostContext, _ *schemas.HTTPRequest, _ *schemas.HTTPResponseMetadata) error {

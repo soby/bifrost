@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"bufio"
 	"bytes"
 	"compress/gzip"
 	"compress/zlib"
@@ -12,7 +13,11 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"mime/multipart"
 	"net"
+	"net/http"
+	"net/textproto"
+	"os"
 	"reflect"
 	"runtime"
 	"slices"
@@ -5853,4 +5858,601 @@ func BenchmarkBasePathMiddleware(b *testing.B) {
 			noop(ctx)
 		}
 	})
+}
+
+// Pre-body hooks see only metadata. The ordinary hook can still observe the
+// shared context and the exact request bytes after admission.
+type preBodyPlugin struct {
+	post func(*schemas.HTTPRequest, *schemas.HTTPResponse)
+	*fakePreAuthPlugin
+	before func(*schemas.BifrostContext, *schemas.HTTPRequest) (*schemas.HTTPResponse, error)
+	pre    func(*schemas.BifrostContext, *schemas.HTTPRequest) (*schemas.HTTPResponse, error)
+}
+
+func (p *preBodyPlugin) HTTPTransportPreBodyHook(c *schemas.BifrostContext, r *schemas.HTTPRequest) (*schemas.HTTPResponse, error) {
+	return p.before(c, r)
+}
+
+func (p *preBodyPlugin) HTTPTransportPreHook(c *schemas.BifrostContext, r *schemas.HTTPRequest) (*schemas.HTTPResponse, error) {
+	if p.pre != nil {
+		return p.pre(c, r)
+	}
+	return nil, nil
+}
+
+func TestHTTPAdmissionBeforeReading(t *testing.T) {
+	const body = "body left unread"
+	var called bool
+	plugin := &preBodyPlugin{fakePreAuthPlugin: &fakePreAuthPlugin{name: "first"}, before: func(c *schemas.BifrostContext, r *schemas.HTTPRequest) (*schemas.HTTPResponse, error) {
+		called = true
+		if r.Body != nil || r.Method != "POST" || r.Path != "/v1/chat/completions" || r.Query["stream"] != "false" {
+			t.Error("expected only request metadata")
+		}
+		return &schemas.HTTPResponse{StatusCode: 401, Body: []byte("denied")}, nil
+	}}
+	ctx := preAuthTestCtx()
+	src := strings.NewReader(body)
+	ctx.Request.SetBodyStream(src, len(body))
+	cfg := preAuthTestConfig(plugin)
+	cfg.ClientConfig = &configstore.ClientConfig{}
+	ServerRootHandler(newRecoveryTestCors(), cfg, func(*fasthttp.RequestCtx) { t.Error("unexpected dispatch") })(ctx)
+	if !called || src.Len() != len(body) || ctx.Response.StatusCode() != 401 || string(ctx.Response.Body()) != "denied" || !ctx.Response.Header.ConnectionClose() {
+		t.Fatalf("called=%t remaining=%d status=%d close=%t", called, src.Len(), ctx.Response.StatusCode(), ctx.Response.Header.ConnectionClose())
+	}
+	ctx.Request.Reset()
+}
+
+func BenchmarkRootHandlerWithoutAdmission(b *testing.B) {
+	cfg := preAuthTestConfig(&fakePreAuthPlugin{name: "ordinary"})
+	cfg.ClientConfig = &configstore.ClientConfig{}
+	h := ServerRootHandler(newRecoveryTestCors(), cfg, func(ctx *fasthttp.RequestCtx) { ctx.Response.SetStatusCode(204) })
+	ctx := preAuthTestCtx()
+	b.ReportAllocs()
+	for b.Loop() {
+		h(ctx)
+		ctx.Response.Reset()
+	}
+}
+
+type admissionTestBudget struct {
+	grow       func(context.Context) error
+	held, peak int64
+	close      func()
+}
+
+func (b *admissionTestBudget) Grow(ctx context.Context, n int64) error {
+	if b.grow != nil {
+		if err := b.grow(ctx); err != nil {
+			return err
+		}
+	}
+	b.held += n
+	b.peak = max(b.peak, b.held)
+	return nil
+}
+func (b *admissionTestBudget) Refund(n int64) { b.held -= n }
+func (b *admissionTestBudget) Close() error {
+	b.held = 0
+	b.close()
+	return nil
+}
+
+func serveAdmission(t *testing.T, cfg *lib.Config, route fasthttp.RequestHandler) (string, *fasthttp.Server) {
+	t.Helper()
+	stream := HasPreBodyHook(cfg)
+	s := &fasthttp.Server{StreamRequestBody: stream, DisablePreParseMultipartForm: stream, MaxRequestBodySize: requestBodyCap(cfg), Handler: ServerRootHandler(newRecoveryTestCors(), cfg, route)}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- s.Serve(ln) }()
+	t.Cleanup(func() {
+		if err := s.Shutdown(); err != nil {
+			t.Error(err)
+		}
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	})
+	return ln.Addr().String(), s
+}
+
+// A client can wait for the admission response after sending just the fixed
+// prefix that fasthttp's readBodyWithStreaming prefetches. The rest is never sent.
+func TestHTTPAdmissionPartialUpload(t *testing.T) {
+	const prefix = 8 * 1024 // fasthttp.readBodyWithStreaming
+	p := &preBodyPlugin{fakePreAuthPlugin: &fakePreAuthPlugin{name: "first"}, before: func(c *schemas.BifrostContext, r *schemas.HTTPRequest) (*schemas.HTTPResponse, error) {
+		if r.Body != nil {
+			t.Error("body materialized before admission")
+		}
+		return &schemas.HTTPResponse{StatusCode: 401}, nil
+	}}
+	cfg := preAuthTestConfig(p)
+	cfg.ClientConfig = &configstore.ClientConfig{}
+	addr, _ := serveAdmission(t, cfg, func(*fasthttp.RequestCtx) { t.Error("unexpected dispatch") })
+	conn, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	if _, err = fmt.Fprintf(conn, "POST /upload HTTP/1.1\r\nHost: localhost\r\nContent-Length: %d\r\nExpect: 100-continue\r\n\r\n", requestBodyCap(cfg)); err != nil {
+		t.Fatal(err)
+	}
+	in := bufio.NewReader(conn)
+	interim, err := http.ReadResponse(in, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := interim.Body.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if interim.StatusCode != http.StatusContinue {
+		t.Fatalf("continue status=%d", interim.StatusCode)
+	}
+	if _, err = conn.Write(make([]byte, prefix)); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.ReadResponse(in, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != 401 || !resp.Close {
+		t.Fatalf("status=%d close=%t", resp.StatusCode, resp.Close)
+	}
+}
+
+// A request waiting for bytes during shutdown has a retryable failure,
+// including when compressed input has already been admitted.
+func TestHTTPAdmissionShutdown(t *testing.T) {
+	for _, compressed := range []bool{false, true} {
+		t.Run(fmt.Sprintf("gzip=%t", compressed), func(t *testing.T) {
+			waiting := make(chan struct{})
+			released := make(chan struct{})
+			b := &admissionTestBudget{close: func() { close(released) }}
+			b.grow = func(ctx context.Context) error {
+				if compressed && b.held == 0 {
+					return nil
+				}
+				close(waiting)
+				<-ctx.Done()
+				return ctx.Err()
+			}
+			cfg := preAuthTestConfig(&preBodyPlugin{fakePreAuthPlugin: &fakePreAuthPlugin{name: "budget"}, before: func(c *schemas.BifrostContext, _ *schemas.HTTPRequest) (*schemas.HTTPResponse, error) {
+				c.SetTrustedValue(schemas.BifrostContextKeyHTTPBodyBudget, b)
+				return nil, nil
+			}})
+			cfg.ClientConfig = &configstore.ClientConfig{}
+			addr, srv := serveAdmission(t, cfg, func(*fasthttp.RequestCtx) { t.Error("unexpected dispatch") })
+			conn, err := net.Dial("tcp", addr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = conn.Close() }()
+			body := []byte("body")
+			encoding := ""
+			if compressed {
+				body, err = gzipCompress(body)
+				if err != nil {
+					t.Fatal(err)
+				}
+				encoding = "Content-Encoding: gzip\r\n"
+			}
+			if _, err = fmt.Fprintf(conn, "POST / HTTP/1.1\r\nHost: localhost\r\n%sContent-Length: %d\r\nConnection: close\r\n\r\n%s", encoding, len(body), body); err != nil {
+				t.Fatal(err)
+			}
+			<-waiting
+			if err = srv.Shutdown(); err != nil {
+				t.Fatal(err)
+			}
+			resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = resp.Body.Close() }()
+			if resp.StatusCode != http.StatusServiceUnavailable {
+				t.Errorf("shutdown status %d", resp.StatusCode)
+			}
+			<-released
+		})
+	}
+}
+
+// The streaming parser reserves 8 KiB plus mime/multipart's 10 MiB for
+// values. A larger text part still fits the same buffered request.
+func TestHTTPAdmissionFormParity(t *testing.T) {
+	var wire bytes.Buffer
+	form := multipart.NewWriter(&wire)
+	text := strings.Repeat("v", (10<<20)+(8<<10)+1)
+	if err := form.WriteField("text", text); err != nil {
+		t.Fatal(err)
+	}
+	if err := form.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"buffered", "admitted", "canceled"} {
+		t.Run(mode, func(t *testing.T) {
+			admit := mode != "buffered"
+			cfg := preAuthTestConfig()
+			released := make(chan struct{}, 1)
+			b := &admissionTestBudget{close: func() { released <- struct{}{} }}
+			if mode == "canceled" {
+				b.grow = func(context.Context) error {
+					if b.held > 0 {
+						return context.Canceled
+					}
+					return nil
+				}
+			}
+			if admit {
+				cfg = preAuthTestConfig(&preBodyPlugin{fakePreAuthPlugin: &fakePreAuthPlugin{name: "reader"}, before: func(c *schemas.BifrostContext, _ *schemas.HTTPRequest) (*schemas.HTTPResponse, error) {
+					c.SetTrustedValue(schemas.BifrostContextKeyHTTPBodyBudget, b)
+					return nil, nil
+				}})
+			}
+			cfg.ClientConfig = &configstore.ClientConfig{}
+			addr, _ := serveAdmission(t, cfg, func(ctx *fasthttp.RequestCtx) {
+				if ctx.Request.Header.ContentLength() != 0 {
+					parsed, err := ctx.MultipartForm()
+					if err != nil || !slices.Equal(parsed.Value["text"], []string{text}) {
+						t.Errorf("lost form field: %v", err)
+					}
+					if admit && !bytes.Equal(ctx.PostBody(), wire.Bytes()) {
+						t.Error("lost original form bytes")
+					}
+					if admit && b.held != int64(2*wire.Len()) {
+						t.Errorf("body and buffered form held %d bytes", b.held)
+					}
+				}
+				ctx.SetStatusCode(204)
+			})
+			client := &http.Client{Transport: &http.Transport{}}
+			defer client.CloseIdleConnections()
+			for _, body := range [][]byte{nil, wire.Bytes()} {
+				resp, err := client.Post("http://"+addr+"/upload", form.FormDataContentType(), bytes.NewReader(body))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err = resp.Body.Close(); err != nil {
+					t.Fatal(err)
+				}
+				want := http.StatusNoContent
+				if mode == "canceled" && len(body) > 0 {
+					want = http.StatusServiceUnavailable
+				}
+				if resp.StatusCode != want {
+					t.Errorf("size=%d status=%d", len(body), resp.StatusCode)
+				}
+				if admit {
+					<-released
+					if b.held != 0 {
+						t.Errorf("still holding %d bytes after reset", b.held)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestHTTPAdmissionFraming(t *testing.T) {
+	ctx := preAuthTestCtx()
+	const data = "original"
+	ctx.Request.SetBodyStream(strings.NewReader(data), len(data))
+	cfg := preAuthTestConfig(&preBodyPlugin{fakePreAuthPlugin: &fakePreAuthPlugin{name: "headers"}, before: func(_ *schemas.BifrostContext, r *schemas.HTTPRequest) (*schemas.HTTPResponse, error) {
+		r.Headers["coNTent-leNGth"] = "1"
+		r.Headers["transfer-encoding"] = "chunked"
+		return nil, nil
+	}})
+	cfg.ClientConfig = &configstore.ClientConfig{}
+	ServerRootHandler(newRecoveryTestCors(), cfg, func(ctx *fasthttp.RequestCtx) {
+		if ctx.Request.Header.ContentLength() != len(data) || string(ctx.PostBody()) != data {
+			t.Error("modified body framing")
+		}
+		ctx.SetStatusCode(204)
+	})(ctx)
+	if ctx.Response.StatusCode() != 204 {
+		t.Error("request failed")
+	}
+	ctx.Request.Reset()
+}
+
+func TestHTTPAdmissionMultipart(t *testing.T) {
+	var wire bytes.Buffer
+	wire.WriteString("preamble\r\n")
+	form := multipart.NewWriter(&wire)
+	file, err := form.CreateFormFile("file", "sample")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Larger than the streaming parser's in-memory file threshold.
+	data := bytes.Repeat([]byte("sample"), 1<<12)
+	if _, err := file.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	part, err := form.CreatePart(textproto.MIMEHeader{"Content-Disposition": {`form-data; name="key"`}, "X-Part": {"original"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(part, "one"); err != nil {
+		t.Fatal(err)
+	}
+	if err := form.WriteField("key", "two"); err != nil {
+		t.Fatal(err)
+	}
+	if err := form.Close(); err != nil {
+		t.Fatal(err)
+	}
+	wire.WriteString("epilogue\r\n")
+	for _, compressed := range []bool{false, true} {
+		for _, chunked := range []bool{false, true} {
+			t.Run(fmt.Sprintf("gzip=%t/chunked=%t", compressed, chunked), func(t *testing.T) {
+				payload := wire.Bytes()
+				if compressed {
+					var err error
+					payload, err = gzipCompress(payload)
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
+				var reqCtx *fasthttp.RequestCtx
+				var filename string
+				var first *byte
+				var connID uint64
+				closed := make(chan struct{})
+				budget := &admissionTestBudget{close: func() {
+					defer close(closed)
+					if reqCtx == nil || cap(reqCtx.Request.Body()) != 0 || cap(reqCtx.Response.Body()) != 0 {
+						t.Error("body still held at refund")
+					}
+				}}
+				metadata := func(_ *schemas.BifrostContext, r *schemas.HTTPRequest) (*schemas.HTTPResponse, error) {
+					if r.Body != nil {
+						t.Error("unexpected request snapshot")
+					}
+					return nil, nil
+				}
+				const marker = "verified"
+				login := &preBodyPlugin{fakePreAuthPlugin: &fakePreAuthPlugin{name: "credentials", hook: metadata}, before: func(c *schemas.BifrostContext, r *schemas.HTTPRequest) (*schemas.HTTPResponse, error) {
+					c.SetValue(marker, true)
+					return metadata(c, r)
+				}}
+				p := &preBodyPlugin{fakePreAuthPlugin: &fakePreAuthPlugin{name: "reader", hook: metadata}, before: func(c *schemas.BifrostContext, r *schemas.HTTPRequest) (*schemas.HTTPResponse, error) {
+					if c.Value(marker) != true {
+						t.Error("missing prior hook value")
+					}
+					if r.Method == "POST" {
+						c.SetTrustedValue(schemas.BifrostContextKeyHTTPBodyBudget, budget)
+					}
+					return metadata(c, r)
+				}, pre: func(c *schemas.BifrostContext, r *schemas.HTTPRequest) (*schemas.HTTPResponse, error) {
+					if r.Method == "POST" {
+						if c.Value(marker) != true || r.CaseInsensitiveHeaderLookup("Content-Encoding") != "" || !bytes.Equal(r.Body, wire.Bytes()) {
+							t.Error("pre-hook lost metadata or original bytes")
+						} else {
+							first = &r.Body[0]
+						}
+					}
+					return nil, nil
+				}}
+				cfg := preAuthTestConfig(login, p)
+				cfg.ClientConfig = &configstore.ClientConfig{}
+				route := func(ctx *fasthttp.RequestCtx) {
+					if ctx.IsGet() {
+						if ctx.ConnID() != connID || ctx.ConnRequestNum() != 2 {
+							t.Error("lost keep-alive")
+						}
+						ctx.SetBodyString("next")
+						return
+					}
+					connID = ctx.ConnID()
+					reqCtx = ctx
+					want := int64(cap(ctx.PostBody()))
+					if budget.held != want || (compressed && budget.peak < want+int64(len(payload))) {
+						t.Errorf("held=%d peak=%d", budget.held, budget.peak)
+					}
+					if got := ctx.PostBody(); !bytes.Equal(got, wire.Bytes()) || &got[0] != first || &ctx.Request.Body()[0] != first {
+						t.Error("hook and handler must share the original body")
+					}
+					if chunked && string(ctx.Request.Header.Peek("X-End")) != "ok" {
+						t.Error("missing trailer")
+					}
+					parsed, e := ctx.MultipartForm()
+					if e != nil || !slices.Equal(parsed.Value["key"], []string{"one", "two"}) {
+						t.Errorf("parse form: %v", e)
+						return
+					}
+					f, e := parsed.File["file"][0].Open()
+					if e != nil {
+						t.Error(e)
+						return
+					}
+					defer func() { _ = f.Close() }()
+					if disk, ok := f.(*os.File); ok {
+						filename = disk.Name()
+					} else {
+						t.Error("file did not spill")
+					}
+					if got, err := io.ReadAll(f); err != nil || !bytes.Equal(got, data) {
+						t.Error("file mismatch")
+					}
+					ctx.SetBodyString("ok")
+				}
+				h := TransportPreAuthInterceptorMiddleware(cfg)(TransportInterceptorMiddleware(cfg)(route))
+				client := &http.Client{Transport: &http.Transport{}}
+				defer client.CloseIdleConnections()
+				addr, _ := serveAdmission(t, cfg, h)
+				url := "http://" + addr + "/upload"
+				r, err := http.NewRequest("POST", url, bytes.NewReader(payload))
+				if err != nil {
+					t.Fatal(err)
+				}
+				r.Header.Set("Content-Type", form.FormDataContentType())
+				if chunked {
+					r.ContentLength = -1
+					r.Trailer = http.Header{"X-End": {"ok"}}
+				}
+				if compressed {
+					r.Header.Set("Content-Encoding", "gzip")
+				}
+				check := func(req *http.Request, want string) {
+					t.Helper()
+					resp, err := client.Do(req)
+					if err != nil {
+						t.Fatal(err)
+					}
+					defer func() { _ = resp.Body.Close() }()
+					got, err := io.ReadAll(resp.Body)
+					if err != nil || resp.StatusCode != 200 || string(got) != want {
+						t.Fatalf("status=%d body=%q err=%v", resp.StatusCode, got, err)
+					}
+				}
+				check(r, "ok")
+				next, err := http.NewRequest("GET", url, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				check(next, "next")
+				select {
+				case <-closed:
+				default:
+					t.Fatal("no release before reuse")
+				}
+				if _, err := os.Stat(filename); !os.IsNotExist(err) || budget.held != 0 {
+					t.Errorf("cleanup: %v held=%d", err, budget.held)
+				}
+			})
+		}
+	}
+}
+
+func TestHTTPAdmissionReadAndRelease(t *testing.T) {
+	cfg := preAuthTestConfig()
+	cfg.ClientConfig = &configstore.ClientConfig{MaxRequestBodySizeMB: 1}
+	limit := requestBodyCap(cfg)
+	over := bytes.Repeat([]byte("x"), limit+1)
+	for _, tc := range []struct {
+		name     string
+		input    []byte
+		length   int
+		encoding string
+		status   int
+	}{
+		{"fixed", over[:limit], limit, "", 200},
+		{"chunked", over[:limit], -1, "", 200},
+		{"long-fixed", over, len(over), "", 413},
+		{"long-chunked", over, -1, "", 413},
+		{"early-eof", over[:1], 2, "", 400},
+		{"bad-encoding", over[:1], 1, "unknown", 400},
+		{"bad-gzip", over[:1], 1, "gzip", 400},
+		{"panic", over[:1], 1, "", 500},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := preAuthTestCtx()
+			src := bytes.NewReader(tc.input)
+			ctx.Request.SetBodyStream(src, tc.length)
+			if tc.encoding != "" {
+				ctx.Request.Header.SetContentEncoding(tc.encoding)
+			}
+			closed := 0
+			budget := &admissionTestBudget{close: func() { closed++ }}
+			p := &preBodyPlugin{fakePreAuthPlugin: &fakePreAuthPlugin{name: "reader"}, before: func(c *schemas.BifrostContext, r *schemas.HTTPRequest) (*schemas.HTTPResponse, error) {
+				c.SetTrustedValue(schemas.BifrostContextKeyHTTPBodyBudget, budget)
+				return nil, nil
+			}}
+			cfg.HTTPTransportPlugins.Store(&[]schemas.HTTPTransportPlugin{p})
+			h := ServerRootHandler(newRecoveryTestCors(), cfg, func(fc *fasthttp.RequestCtx) {
+				if tc.name == "panic" {
+					panic("in handler")
+				}
+				if tc.status != 200 || budget.held != int64(cap(fc.PostBody())) || !bytes.Equal(fc.PostBody(), tc.input) {
+					t.Error("unexpected body dispatch or accounting")
+				}
+				fc.SetBodyStream(strings.NewReader("reply"), -1)
+			})
+			h(ctx)
+			if got := ctx.Response.StatusCode(); got != tc.status {
+				t.Errorf("status=%d want %d", got, tc.status)
+			}
+			if tc.status == 413 && !bytes.Contains(ctx.Response.Body(), []byte("request_too_large")) {
+				t.Error("missing normal overflow response")
+			}
+			if tc.length > limit && (budget.peak != 0 || src.Len() != tc.length) {
+				t.Error("reserved or read oversized declared input")
+			}
+			if tc.status == 200 && (budget.held != int64(cap(ctx.PostBody())) || string(ctx.Response.Body()) != "reply") {
+				t.Error("lost streaming response or released input before write")
+			}
+			if closed != 0 {
+				t.Error("early cleanup")
+			}
+			ctx.Request.Reset()
+			if closed != 1 || budget.held != 0 {
+				t.Error("expected one release on reset")
+			}
+		})
+	}
+}
+
+func (p *preBodyPlugin) HTTPTransportPostHook(_ *schemas.BifrostContext, r *schemas.HTTPRequest, resp *schemas.HTTPResponse) error {
+	if p.post != nil {
+		p.post(r, resp)
+	}
+	return nil
+}
+
+func TestHTTPAdmissionHookOwnership(t *testing.T) {
+	for _, mixed := range []bool{false, true} {
+		t.Run(fmt.Sprintf("mixed=%t", mixed), func(t *testing.T) {
+			ctx := preAuthTestCtx()
+			ctx.Request.SetBodyStream(strings.NewReader("original"), len("original"))
+			hook := func(c *schemas.BifrostContext, r *schemas.HTTPRequest) (*schemas.HTTPResponse, error) {
+				if c.Value("before") != true {
+					t.Error("lost pre-body context in pre-auth")
+				}
+				if mixed != (string(r.Body) == "original") {
+					t.Error("unexpected pre-auth snapshot")
+				}
+				return nil, nil
+			}
+			p := &preBodyPlugin{fakePreAuthPlugin: &fakePreAuthPlugin{name: "reader", hook: hook}, before: func(c *schemas.BifrostContext, _ *schemas.HTTPRequest) (*schemas.HTTPResponse, error) {
+				c.SetValue("before", true)
+				return nil, nil
+			}}
+			p.pre = func(c *schemas.BifrostContext, r *schemas.HTTPRequest) (*schemas.HTTPResponse, error) {
+				if string(r.Body) != "original" || (&r.Body[0] == &ctx.PostBody()[0]) == mixed {
+					t.Error("unexpected request ownership")
+				}
+				r.Body = []byte("rewritten")
+				return nil, nil
+			}
+			replacement := []byte("updated")
+			p.post = func(r *schemas.HTTPRequest, resp *schemas.HTTPResponse) {
+				if mixed != (string(r.Body) == "rewritten") {
+					t.Error("unexpected post-hook snapshot")
+				}
+				if string(resp.Body) != "reply" || (&resp.Body[0] == &ctx.Response.Body()[0]) == mixed {
+					t.Error("unexpected response ownership")
+				}
+				resp.Body = replacement
+			}
+			chain := []schemas.HTTPTransportPlugin{p}
+			if mixed {
+				chain = append(chain, &fakePreAuthPlugin{name: "ordinary", hook: hook})
+			}
+			cfg := preAuthTestConfig(chain...)
+			cfg.ClientConfig = &configstore.ClientConfig{}
+			h := TransportPreAuthInterceptorMiddleware(cfg)(TransportInterceptorMiddleware(cfg)(func(ctx *fasthttp.RequestCtx) {
+				if string(ctx.PostBody()) != "rewritten" {
+					t.Error("request replacement lost")
+				}
+				ctx.SetBodyString("reply")
+			}))
+			ServerRootHandler(newRecoveryTestCors(), cfg, h)(ctx)
+			if got := ctx.Response.Body(); string(got) != "updated" || (&got[0] == &replacement[0]) == mixed {
+				t.Error("unexpected replacement or ownership")
+			}
+			ctx.Request.Reset()
+		})
+	}
 }

@@ -2336,3 +2336,36 @@ func TestApplyBasePath(t *testing.T) {
 	s = &BifrostHTTPServer{BasePath: "no-slash", Config: &lib.Config{}}
 	assert.Error(t, s.ApplyBasePath())
 }
+
+// A buffered listener cannot add a pre-body stage at runtime. The plugin
+// loader must discard the new instance before replacing the active one.
+type preBodyReloadStub struct {
+	schemas.HTTPTransportPreBodyPlugin
+	cleaned bool
+}
+
+func (p *preBodyReloadStub) GetName() string                                    { return "request-check" }
+func (p *preBodyReloadStub) Cleanup() error                                     { p.cleaned = true; return nil }
+func (p *preBodyReloadStub) LoadPlugin(string, any) (schemas.BasePlugin, error) { return p, nil }
+func (p *preBodyReloadStub) VerifyBasePlugin(string) (string, error)            { return p.GetName(), nil }
+
+func TestReloadPluginRequiresStreaming(t *testing.T) {
+	SetLogger(bifrost.NewNoOpLogger())
+	p := &preBodyReloadStub{}
+	cfg := &lib.Config{PluginLoader: p}
+	server := &BifrostHTTPServer{Server: &fasthttp.Server{}, Config: cfg}
+	path := "request-check.so"
+	for _, running := range []bool{false, true} {
+		p.cleaned = false
+		if running {
+			require.NoError(t, cfg.ReloadPlugin(loadedStubPlugin{name: p.GetName()}))
+		}
+		before := cfg.BasePlugins.Load()
+		err := server.ReloadPlugin(t.Context(), p.GetName(), &path, nil, nil, nil)
+		require.ErrorIs(t, err, lib.ErrInvalidPluginConfig)
+		require.ErrorContains(t, err, "restart")
+		assert.True(t, p.cleaned)
+		assert.Same(t, before, cfg.BasePlugins.Load())
+		assert.Empty(t, cfg.GetLoadedHTTPTransportPlugins())
+	}
+}

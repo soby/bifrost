@@ -292,6 +292,31 @@ type BasePlugin interface {
 	Cleanup() error
 }
 
+// HTTPTransportPreBodyPlugin opts into metadata-only admission at server
+// startup. The hook runs in registration order before decompression. A
+// response ends the request without waiting for the remaining input.
+// The ordinary pre-hook shares this context and receives the body.
+// When every transport plugin opts in, pre-auth and post-hooks get request
+// metadata only. The pre-hook borrows the request body and post-hooks borrow
+// the buffered response. Treat borrowed slices as read-only. Assign a new
+// slice to replace a body and do not retain either after the hook returns.
+type HTTPTransportPreBodyPlugin interface {
+	HTTPTransportPlugin
+	HTTPTransportPreBodyHook(ctx *BifrostContext, req *HTTPRequest) (*HTTPResponse, error)
+}
+
+// HTTPBodyBudget accounts for retained request bytes. A pre-body hook can
+// install one via SetTrustedValue(BifrostContextKeyHTTPBodyBudget, budget).
+// Grow may wait for space until ctx ends. Refund releases discarded bytes.
+// The transport closes the budget after writing the response, including streams.
+type HTTPBodyBudget interface {
+	Grow(ctx context.Context, bytes int64) error
+	Refund(bytes int64)
+	Close() error
+}
+
+const BifrostContextKeyHTTPBodyBudget BifrostContextKey = "bifrost-http-body-budget"
+
 type HTTPTransportPlugin interface {
 	BasePlugin
 
@@ -306,10 +331,9 @@ type HTTPTransportPlugin interface {
 	// directly. Like the other transport hooks it takes serializable types; native .so plugins
 	// join the phase by exporting an HTTPTransportPreAuthHook symbol.
 	//
-	// req carries the same fields HTTPTransportPreHook receives — Method, Path, Headers, Query,
-	// PathParams and Body — and the same mutations apply, so moving a hook between the two
-	// phases is a rename. Note the cost: the body is snapshotted before the caller is known, so
-	// a request authentication goes on to reject has already been copied.
+	// By default req includes a body snapshot just like HTTPTransportPreHook. When
+	// every transport plugin opts into pre-body admission, this hook receives only
+	// metadata. HTTPTransportPreHook still receives the body.
 	//
 	// Mutating Method or Path is rejected (the request is failed with 409) — routing has
 	// already been resolved by the time this runs.

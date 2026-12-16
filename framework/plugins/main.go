@@ -58,6 +58,16 @@ func AsMCPPlugin(plugin schemas.BasePlugin) schemas.MCPPlugin {
 	return nil
 }
 
+// AsHTTPTransportPreBodyPlugin excludes dynamic plugins that only have
+// the forwarding method. Only an actual hook enables streaming at startup.
+func AsHTTPTransportPreBodyPlugin(p schemas.HTTPTransportPlugin) schemas.HTTPTransportPreBodyPlugin {
+	if dp, ok := p.(*DynamicPlugin); ok && dp.httpTransportPreBodyHook == nil {
+		return nil
+	}
+	hook, _ := p.(schemas.HTTPTransportPreBodyPlugin)
+	return hook
+}
+
 // AsHTTPTransportPlugin checks if a base plugin implements HTTPTransportPlugin and actually has HTTP transport hooks.
 // For DynamicPlugin, it checks if the hook function pointers are not nil.
 // Returns nil if the plugin does not implement the interface or has no HTTP transport hooks.
@@ -65,7 +75,8 @@ func AsHTTPTransportPlugin(plugin schemas.BasePlugin) schemas.HTTPTransportPlugi
 	// Check if it's a DynamicPlugin first
 	if dp, ok := plugin.(*DynamicPlugin); ok {
 		// Only return as HTTPTransportPlugin if it actually has HTTP transport hooks
-		if dp.httpTransportPreAuthHook != nil ||
+		if dp.httpTransportPreBodyHook != nil ||
+			dp.httpTransportPreAuthHook != nil ||
 			dp.httpTransportPreHook != nil ||
 			dp.httpTransportPostHook != nil ||
 			dp.httpTransportResponseHeadersHook != nil ||

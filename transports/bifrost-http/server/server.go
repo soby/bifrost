@@ -2542,6 +2542,12 @@ func (s *BifrostHTTPServer) updatePluginErrorStatus(name, step string, originalE
 
 // SyncLoadedPlugin syncs a loaded plugin to the Bifrost client and updates the plugin status
 func (s *BifrostHTTPServer) SyncLoadedPlugin(ctx context.Context, name string, plugin schemas.BasePlugin, placement *schemas.PluginPlacement, order *int) error {
+	// The buffered root handler has no pre-body stage. Keep the existing
+	// plugin active until a restart can install the hook before body reads.
+	if s.Server != nil && !s.Server.StreamRequestBody && dynamicPlugins.AsHTTPTransportPreBodyPlugin(dynamicPlugins.AsHTTPTransportPlugin(plugin)) != nil {
+		_ = plugin.Cleanup()
+		return fmt.Errorf("%w: plugin %s requires a server restart to enable its pre-body hook", lib.ErrInvalidPluginConfig, name)
+	}
 	// 2. Register (replaces old version atomically)
 	if err := s.Config.ReloadPlugin(plugin); err != nil {
 		return s.updatePluginErrorStatus(plugin.GetName(), "registering", err)
@@ -3907,13 +3913,16 @@ func (s *BifrostHTTPServer) Bootstrap(ctx context.Context) error {
 	maxRequestBodySizeMB := s.Config.ClientConfig.MaxRequestBodySizeMB
 	lib.ApplyBodyBufferPoolLimit(s.Config.ServerConfig, maxRequestBodySizeMB*1024*1024)
 	// Create fasthttp server instance
+	streamBody := handlers.HasPreBodyHook(s.Config)
 	s.Server = &fasthttp.Server{
-		Handler:            handlers.ServerRootHandler(s.CORSMiddleware, s.Config, s.Router.Handler),
-		MaxRequestBodySize: maxRequestBodySizeMB * 1024 * 1024,
-		ReadBufferSize:     s.Config.ServerConfig.ReadBufferSize,
-		ReduceMemoryUsage:  s.Config.ServerConfig.ReduceMemoryUsage,
-		ReadTimeout:        s.Config.ServerConfig.ConnectionReadTimeout(),
-		IdleTimeout:        s.Config.ServerConfig.ConnectionIdleTimeout(),
+		StreamRequestBody:            streamBody,
+		DisablePreParseMultipartForm: streamBody,
+		Handler:                      handlers.ServerRootHandler(s.CORSMiddleware, s.Config, s.Router.Handler),
+		MaxRequestBodySize:           maxRequestBodySizeMB * 1024 * 1024,
+		ReadBufferSize:               s.Config.ServerConfig.ReadBufferSize,
+		ReduceMemoryUsage:            s.Config.ServerConfig.ReduceMemoryUsage,
+		ReadTimeout:                  s.Config.ServerConfig.ConnectionReadTimeout(),
+		IdleTimeout:                  s.Config.ServerConfig.ConnectionIdleTimeout(),
 		// Explain an oversized body (413 naming the configured limit) instead of fasthttp's generic 400.
 		ErrorHandler: lib.RequestErrorHandler(maxRequestBodySizeMB, logger.Warn),
 	}

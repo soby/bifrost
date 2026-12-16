@@ -107,6 +107,12 @@ func (l *SharedObjectPluginLoader) LoadPlugin(path string, config any) (schemas.
 		return nil, fmt.Errorf("failed to cast Cleanup to func() error\nSee docs for more information: https://docs.getbifrost.ai/plugins/writing-go-plugin")
 	}
 
+	if sym, err := pluginObj.Lookup("HTTPTransportPreBodyHook"); err == nil {
+		if dp.httpTransportPreBodyHook, ok = sym.(func(*schemas.BifrostContext, *schemas.HTTPRequest) (*schemas.HTTPResponse, error)); !ok {
+			return nil, fmt.Errorf("failed to cast HTTPTransportPreBodyHook to expected signature")
+		}
+	}
+
 	// Optional: HTTPTransportPreAuthHook — runs before the transport authenticates the
 	// request. Plugins predating the hook simply don't export it and are skipped.
 	if sym, err := pluginObj.Lookup("HTTPTransportPreAuthHook"); err == nil {
