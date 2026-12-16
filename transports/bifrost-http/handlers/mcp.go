@@ -2290,14 +2290,16 @@ type MCPClientRequest struct {
 // are sent; see schemas.ResolveAllowByDefault.
 func (r *MCPClientRequest) UnmarshalJSON(data []byte) error {
 	type alias MCPClientRequest
-	aux := &struct {
+	var aux struct {
 		AllowByDefault        *bool `json:"allow_by_default,omitempty"`
 		AllowOnAllVirtualKeys *bool `json:"allow_on_all_virtual_keys,omitempty"`
-		*alias
-	}{alias: (*alias)(r)}
-	if err := json.Unmarshal(data, aux); err != nil {
+		alias
+	}
+	aux.alias = alias(*r)
+	if err := json.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*r = MCPClientRequest(aux.alias)
 	r.AllowByDefault = schemas.ResolveAllowByDefault(aux.AllowByDefault, aux.AllowOnAllVirtualKeys)
 	return nil
 }

@@ -367,13 +367,15 @@ func (d *EmbeddingData) UnmarshalJSON(data []byte) error {
 	// Embedding (json.RawMessage) shadows alias.Embedding so the vector is held
 	// undecoded until the encoding is known.
 	type alias EmbeddingData
-	aux := &struct {
-		*alias
+	var aux struct {
+		alias
 		Embedding json.RawMessage `json:"embedding"`
-	}{alias: (*alias)(d)}
-	if err := Unmarshal(data, aux); err != nil {
+	}
+	aux.alias = alias(*d)
+	if err := Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*d = EmbeddingData(aux.alias)
 	if len(aux.Embedding) == 0 {
 		return nil
 	}

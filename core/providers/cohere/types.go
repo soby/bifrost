@@ -211,14 +211,16 @@ type CohereResponseFormat struct {
 // UnmarshalJSON accepts both `json_schema` (Cohere's spelling) and the legacy `schema` alias.
 func (r *CohereResponseFormat) UnmarshalJSON(data []byte) error {
 	type alias CohereResponseFormat
-	aux := &struct {
-		*alias
+	var aux struct {
+		alias
 		SchemaAlias *interface{} `json:"schema,omitempty"`
-	}{alias: (*alias)(r)}
+	}
+	aux.alias = alias(*r)
 
-	if err := schemas.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*r = CohereResponseFormat(aux.alias)
 	// Keyed on PRESENCE of json_schema, not on whether it decoded to nil. *interface{} decodes an
 	// explicit `{"json_schema": null}` to nil, which is indistinguishable from the key being absent
 	// - so a nil check let the legacy `schema` alias override a caller who had explicitly sent null.

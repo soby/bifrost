@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bytedance/sonic"
 )
@@ -500,6 +501,143 @@ func BenchmarkUnmarshalShallowHotPath(b *testing.B) {
 	}
 }
 
+func TestZeroDepthScansOnNormalLargeTraffic(t *testing.T) {
+	scans := 0
+	prevHook := onDepthScan
+	onDepthScan = func() { scans++ }
+	defer func() { onDepthScan = prevHook }()
+
+	// 1. 128 KiB chat body decoded into ChatParameters (value-embedded alias).
+	chatBody := []byte(`{"model":"gpt-4o","temperature":0.2,"stop":["END"],"messages":[{"role":"user","content":"` + strings.Repeat("a", 128<<10) + `"}]}`)
+	var params ChatParameters
+	if err := Unmarshal(chatBody, &params); err != nil {
+		t.Fatalf("ChatParameters Unmarshal error = %v", err)
+	}
+	if scans != 0 {
+		t.Fatalf("ChatParameters normal 128 KiB body triggered %d depth scans, want 0", scans)
+	}
+
+	// 2. 128 KiB ChatMessageContent with 3 array content blocks (try-string-first decoder).
+	part := strings.Repeat("b", 44<<10)
+	arrayContent := []byte(`[{"type":"text","text":"` + part + `"},{"type":"text","text":"` + part + `"},{"type":"text","text":"` + part + `"}]`)
+	var msgContent ChatMessageContent
+	if err := Unmarshal(arrayContent, &msgContent); err != nil {
+		t.Fatalf("ChatMessageContent array Unmarshal error = %v", err)
+	}
+	if len(msgContent.ContentBlocks) != 3 {
+		t.Fatalf("ChatMessageContent blocks = %d, want 3", len(msgContent.ContentBlocks))
+	}
+	if scans != 0 {
+		t.Fatalf("ChatMessageContent array 128 KiB triggered %d depth scans, want 0", scans)
+	}
+
+	// 3. 3,072-dimension embedding response (~40 KiB; EmbeddingData alias + try-string-first vector).
+	embBody := buildEmbeddingResponseJSON(3072)
+	var embResp BifrostEmbeddingResponse
+	if err := Unmarshal(embBody, &embResp); err != nil {
+		t.Fatalf("BifrostEmbeddingResponse Unmarshal error = %v", err)
+	}
+	if len(embResp.Data) != 1 || len(embResp.Data[0].Embedding.EmbeddingArray) != 3072 {
+		t.Fatalf("embedding vector len = %d, want 3072", len(embResp.Data[0].Embedding.EmbeddingArray))
+	}
+	if scans != 0 {
+		t.Fatalf("BifrostEmbeddingResponse 3072-dim triggered %d depth scans, want 0", scans)
+	}
+
+	// 4. 128 KiB BifrostResponsesResponse.
+	respBody := []byte(`{"id":"resp_1","created_at":1700000000,"output":[{"id":"msg_1","type":"message","role":"assistant","content":[{"type":"output_text","text":"` + strings.Repeat("c", 128<<10) + `"}]}]}`)
+	var resp BifrostResponsesResponse
+	if err := Unmarshal(respBody, &resp); err != nil {
+		t.Fatalf("BifrostResponsesResponse Unmarshal error = %v", err)
+	}
+	if scans != 0 {
+		t.Fatalf("BifrostResponsesResponse 128 KiB triggered %d depth scans, want 0", scans)
+	}
+
+	// 5. Sanity check that the scan hook fires on genuinely deep input.
+	var deepOut any
+	if err := Unmarshal(nestedObjectJSON(5000, `1`), &deepOut); err != nil {
+		t.Fatalf("deep Unmarshal error = %v", err)
+	}
+	if scans != 1 {
+		t.Fatalf("5000-deep input triggered %d depth scans, want 1", scans)
+	}
+}
+
+func TestConvertedDecodersPreservePrefilledFields(t *testing.T) {
+	// 1. BifrostResponsesResponse preserves omitted and nested prefilled fields (e.g. Latency).
+	resp := BifrostResponsesResponse{
+		Model:       "old",
+		ExtraFields: BifrostResponseExtraFields{Latency: 123},
+	}
+	if err := Unmarshal([]byte(`{"created_at":123.1,"model":"new"}`), &resp); err != nil {
+		t.Fatalf("BifrostResponsesResponse Unmarshal error = %v", err)
+	}
+	if resp.ExtraFields.Latency != 123 || resp.Model != "new" || resp.CreatedAt != 123 {
+		t.Fatalf("BifrostResponsesResponse = (Latency=%d, Model=%q, CreatedAt=%d), want (123, new, 123)",
+			resp.ExtraFields.Latency, resp.Model, resp.CreatedAt)
+	}
+
+	// 2. Interval preserves prefilled StartTime when only end_time is decoded.
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	interval := Interval{StartTime: start}
+	if err := Unmarshal([]byte(`{"end_time":"2026-01-02T00:00:00Z"}`), &interval); err != nil {
+		t.Fatalf("Interval Unmarshal error = %v", err)
+	}
+	if !interval.StartTime.Equal(start) || interval.EndTime.IsZero() {
+		t.Fatalf("Interval = %+v, want StartTime=%v and non-zero EndTime", interval, start)
+	}
+
+	// 3. ChatParameters preserves prefilled Stop and User when absent, and clears Stop on null.
+	user := "existing-user"
+	params := ChatParameters{Stop: []string{"existing"}, User: &user}
+	if err := Unmarshal([]byte(`{"temperature":0.5}`), &params); err != nil {
+		t.Fatalf("ChatParameters merge Unmarshal error = %v", err)
+	}
+	if len(params.Stop) != 1 || params.Stop[0] != "existing" || params.User == nil || *params.User != "existing-user" {
+		t.Fatalf("ChatParameters lost prefilled fields: %+v", params)
+	}
+	if err := Unmarshal([]byte(`{"stop":null}`), &params); err != nil {
+		t.Fatalf("ChatParameters null stop Unmarshal error = %v", err)
+	}
+	if params.Stop != nil {
+		t.Fatalf("ChatParameters stop = %v after null, want nil", params.Stop)
+	}
+
+	// 4. EmbeddingData preserves prefilled EncodingFormat and Object when omitted.
+	emb := EmbeddingData{Object: "embedding", EncodingFormat: EmbeddingEncodingInt8}
+	if err := Unmarshal([]byte(`{"index":1,"embedding":[1,2,3]}`), &emb); err != nil {
+		t.Fatalf("EmbeddingData Unmarshal error = %v", err)
+	}
+	if emb.Object != "embedding" || emb.EncodingFormat != EmbeddingEncodingInt8 || len(emb.Embedding.EmbeddingInt8Array) != 3 {
+		t.Fatalf("EmbeddingData = %+v, want Object=embedding, EncodingFormat=int8, len(int8)=3", emb)
+	}
+
+	// 5. ResponsesMessage keeps its intentional pre-clear before decoding into a reused receiver.
+	oldID := "stale-id"
+	msg := ResponsesMessage{ID: &oldID}
+	if err := Unmarshal([]byte(`{"type":"message","role":"assistant"}`), &msg); err != nil {
+		t.Fatalf("ResponsesMessage Unmarshal error = %v", err)
+	}
+	if msg.ID != nil {
+		t.Fatalf("ResponsesMessage did not clear stale ID: %v", *msg.ID)
+	}
+}
+
+func buildEmbeddingResponseJSON(dims int) []byte {
+	var b strings.Builder
+	b.Grow(dims*12 + 128)
+	b.WriteString(`{"object":"list","model":"text-embedding-3-large","data":[{"object":"embedding","index":0,"embedding":[`)
+	for i := 0; i < dims; i++ {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString("0.01234567")
+	}
+	b.WriteString(`]}]}`)
+	return []byte(b.String())
+}
+
 func BenchmarkUnmarshalResponsesResponseHotPath(b *testing.B) {
 	for _, size := range []struct {
 		name  string
@@ -510,11 +648,10 @@ func BenchmarkUnmarshalResponsesResponseHotPath(b *testing.B) {
 		{"1MiB", 1 << 20},
 	} {
 		payload := []byte(`{"id":"resp_1","created_at":1700000000,"output":[{"id":"msg_1","type":"message","role":"assistant","content":[{"type":"output_text","text":"` + strings.Repeat("a", size.bytes) + `"}]}]}`)
-		b.Run("sonic_alias_"+size.name, func(b *testing.B) {
+		b.Run("sonic_"+size.name, func(b *testing.B) {
 			b.ReportAllocs()
 			for i := 0; i < b.N; i++ {
-				type alias BifrostResponsesResponse
-				var out alias
+				var out BifrostResponsesResponse
 				if err := sonic.Unmarshal(payload, &out); err != nil {
 					b.Fatal(err)
 				}
@@ -530,4 +667,48 @@ func BenchmarkUnmarshalResponsesResponseHotPath(b *testing.B) {
 			}
 		})
 	}
+}
+
+func BenchmarkUnmarshalChatParametersHotPath(b *testing.B) {
+	payload := []byte(`{"model":"gpt-4o","temperature":0.2,"stop":["END"],"messages":[{"role":"user","content":[{"type":"text","text":"` + strings.Repeat("a", 44<<10) + `"},{"type":"text","text":"` + strings.Repeat("b", 44<<10) + `"},{"type":"text","text":"` + strings.Repeat("c", 44<<10) + `"}]}]}`)
+	b.Run("sonic_128KiB", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			var out ChatParameters
+			if err := sonic.Unmarshal(payload, &out); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("schemas_128KiB", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			var out ChatParameters
+			if err := Unmarshal(payload, &out); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+}
+
+func BenchmarkUnmarshalEmbeddingResponseHotPath(b *testing.B) {
+	payload := buildEmbeddingResponseJSON(3072)
+	b.Run("sonic_3072d", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			var out BifrostEmbeddingResponse
+			if err := sonic.Unmarshal(payload, &out); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("schemas_3072d", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			var out BifrostEmbeddingResponse
+			if err := Unmarshal(payload, &out); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
 }

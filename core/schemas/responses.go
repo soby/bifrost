@@ -307,6 +307,7 @@ func (r *BifrostResponsesResponse) UnmarshalJSON(data []byte) error {
 		CompletedAt *float64 `json:"completed_at"`
 		Alias
 	}
+	aux.Alias = Alias(*r)
 	if err := Unmarshal(data, &aux); err != nil {
 		return err
 	}
@@ -4157,6 +4158,7 @@ func (i *Interval) UnmarshalJSON(data []byte) error {
 		EndTime   *time.Time `json:"end_time,omitempty"`
 		Alias
 	}
+	aux.Alias = Alias(*i)
 
 	if err := Unmarshal(data, &aux); err != nil {
 		return err

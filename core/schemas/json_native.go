@@ -12,7 +12,11 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/bytedance/sonic/ast"
+	"github.com/bytedance/sonic/decoder"
 )
+
+// onDepthScan is an optional test hook invoked when exceedsNestingDepth runs.
+var onDepthScan func()
 
 // sonicMaxDecodeDepth is the maximum container nesting depth that sonic accepts
 // across both objects and arrays without hitting its internal recursion limit
@@ -64,23 +68,27 @@ func MarshalIndent(v interface{}, prefix, indent string) ([]byte, error) {
 }
 
 // Unmarshal decodes JSON data into v using sonic, falling back to encoding/json
-// when input nesting exceeds sonic's 4,096-level recursion limit (depth >= 4,097).
+// when input nesting exceeds sonic's recursion limit (objects fail at depth
+// 4,096 and arrays fail at depth 4,097).
 //
 // For zero-valued destinations (the normal case), sonic runs first with zero
-// pre-scan cost; on failure with deep input, encoding/json decodes into a fresh
-// zero value and swaps it in on success (or resets v to zero on error).
-// For pre-populated destinations, inputs long enough to exceed depth 4,096 are
+// pre-scan cost; only when sonic returns a syntax error on an input long enough
+// to exceed depth 4,095 does it scan depth and, if deep, decode with
+// encoding/json into a fresh zero value and swap it in on success (or reset v
+// to zero on error). Type mismatches from sonic (such as string-first union
+// decoders probing a non-string value) return immediately without scanning.
+// For pre-populated destinations, inputs long enough to exceed depth 4,095 are
 // scanned first so only one decoder runs against the destination.
 //
-// Minor path differences when falling back from sonic (depth <= 4,096) to
-// encoding/json (depth > 4,096):
+// Minor path differences when falling back from sonic to encoding/json:
 //   - Raw control characters or literal tabs inside strings: accepted by sonic,
 //     rejected by encoding/json.
 //   - Invalid UTF-8 in strings: kept as raw bytes by sonic, replaced with U+FFFD
 //     by encoding/json.
-//   - Type mismatch: sonic leaves partial state and returns a sonic mismatch
-//     error; fallback resets a zero-valued destination to zero and returns
-//     *json.UnmarshalTypeError.
+//   - Type mismatch after sonic hits its recursion limit: fallback resets a
+//     zero-valued destination to zero and returns *json.UnmarshalTypeError.
+//     Type mismatches reported by sonic before hitting its recursion limit keep
+//     sonic's partial result and error without scanning.
 //   - GetRawField on duplicate top-level keys with a deep target: sonic returns
 //     the first match; fallback returns the last match (matching Unmarshal).
 //   - Marshal* fallback (> 2,048 map depth / > 4,096 slice depth): encoding/json
@@ -99,8 +107,8 @@ func UnmarshalString(s string, v interface{}) error {
 }
 
 // UnmarshalUseNumber decodes JSON data into v with numbers decoded as
-// json.Number, falling back to encoding/json on inputs deeper than sonic's
-// 4,096-level recursion limit (depth >= 4,097).
+// json.Number, falling back to encoding/json when input nesting exceeds sonic's
+// recursion limit (objects fail at depth 4,096 and arrays fail at depth 4,097).
 func UnmarshalUseNumber(data []byte, v interface{}) error {
 	return unmarshalWithFallback(data, v, sonicUseNumber.Unmarshal, unmarshalStdUseNumber)
 }
@@ -207,7 +215,7 @@ func unmarshalWithFallback[T ~[]byte | ~string](
 		return sonicFn(data, v)
 	}
 	err := sonicFn(data, v)
-	if err != nil && len(data) >= minDeepJSONBytes && exceedsNestingDepth(data, sonicMaxDecodeDepth) {
+	if err != nil && isSonicSyntaxError(err) && len(data) >= minDeepJSONBytes && exceedsNestingDepth(data, sonicMaxDecodeDepth) {
 		fresh := reflect.New(elem.Type())
 		if stdErr := stdFn(data, fresh.Interface()); stdErr != nil {
 			elem.SetZero()
@@ -217,6 +225,15 @@ func unmarshalWithFallback[T ~[]byte | ~string](
 		return nil
 	}
 	return err
+}
+
+func isSonicSyntaxError(err error) bool {
+	var syntaxErr decoder.SyntaxError
+	if errors.As(err, &syntaxErr) {
+		return true
+	}
+	var syntaxPtr *decoder.SyntaxError
+	return errors.As(err, &syntaxPtr)
 }
 
 func unmarshalStdUseNumber(data []byte, v interface{}) error {
@@ -288,6 +305,9 @@ func marshalIndentStdNoEscapeHTML(v interface{}, prefix, indent string) ([]byte,
 // nesting depth strictly greater than limit. Allocation-free single pass that
 // jumps across quoted strings with IndexByte.
 func exceedsNestingDepth[T ~[]byte | ~string](data T, limit int) bool {
+	if onDepthScan != nil {
+		onDepthScan()
+	}
 	depth := 0
 	for i := 0; i < len(data); {
 		switch data[i] {
@@ -327,6 +347,9 @@ func exceedsNestingDepth[T ~[]byte | ~string](data T, limit int) bool {
 }
 
 func indexQuote[T ~[]byte | ~string](data T, from int) int {
+	// Named byte/string types (such as json.RawMessage) do not match plain []byte
+	// or string and fall through to the byte loop below; all callers pass plain
+	// []byte or string.
 	switch s := any(data).(type) {
 	case []byte:
 		return bytes.IndexByte(s[from:], '"')

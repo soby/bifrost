@@ -69,3 +69,14 @@ func TestPrepareChatRequestAndExtraParamsDeepNesting(t *testing.T) {
 		t.Fatalf("depth 10001: error = %q, want message containing Invalid request payload", err.Error())
 	}
 }
+
+func TestMCPClientRequestPreservesPrefilledFields(t *testing.T) {
+	var req MCPClientRequest
+	req.Name = "preset-client"
+	if err := json.Unmarshal([]byte(`{"allow_by_default":true}`), &req); err != nil {
+		t.Fatalf("MCPClientRequest Unmarshal error = %v", err)
+	}
+	if req.Name != "preset-client" || !req.AllowByDefault {
+		t.Fatalf("MCPClientRequest = (Name=%q, AllowByDefault=%v), want (preset-client, true)", req.Name, req.AllowByDefault)
+	}
+}

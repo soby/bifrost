@@ -167,6 +167,7 @@ func (g *GeminiGenerationRequest) UnmarshalJSON(data []byte) error {
 		ServiceTierSnake       ServiceTier       `json:"service_tier,omitempty"`
 		ContinuationTokenSnake string            `json:"continuation_token,omitempty"`
 	}
+	aux.Alias = Alias(*g)
 
 	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
@@ -317,6 +318,7 @@ func (f *FunctionCallingConfig) UnmarshalJSON(data []byte) error {
 		Alias
 		AllowedFunctionNamesSnake []string `json:"allowed_function_names,omitempty"`
 	}
+	aux.Alias = Alias(*f)
 
 	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
@@ -396,6 +398,7 @@ func (t *ToolConfig) UnmarshalJSON(data []byte) error {
 		RetrievalConfigSnake                  *RetrievalConfig       `json:"retrieval_config,omitempty"`
 		IncludeServerSideToolInvocationsSnake *bool                  `json:"include_server_side_tool_invocations,omitempty"`
 	}
+	aux.Alias = Alias(*t)
 
 	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
@@ -493,6 +496,7 @@ func (i *Interval) UnmarshalJSON(data []byte) error {
 		EndTimeSnake   *time.Time `json:"end_time,omitempty"`
 		Alias
 	}
+	aux.Alias = Alias(*i)
 
 	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
@@ -560,6 +564,7 @@ func (s *SearchTypes) UnmarshalJSON(data []byte) error {
 		WebSearchSnake   *WebSearch   `json:"web_search,omitempty"`
 		ImageSearchSnake *ImageSearch `json:"image_search,omitempty"`
 	}
+	aux.Alias = Alias(*s)
 
 	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
@@ -599,6 +604,7 @@ func (g *GoogleSearch) UnmarshalJSON(data []byte) error {
 		ExcludeDomainsSnake  []string     `json:"exclude_domains,omitempty"`
 		SearchTypesSnake     *SearchTypes `json:"search_types,omitempty"`
 	}
+	aux.Alias = Alias(*g)
 
 	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
@@ -1115,6 +1121,7 @@ func (t *Tool) UnmarshalJSON(data []byte) error {
 		ComputerUseSnake           *ToolComputerUse       `json:"computer_use,omitempty"`
 		CodeExecutionSnake         *ToolCodeExecution     `json:"code_execution,omitempty"`
 	}
+	aux.Alias = Alias(*t)
 
 	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
@@ -1284,6 +1291,7 @@ func (g *GenerationConfig) UnmarshalJSON(data []byte) error {
 		TopKSnake                 *int                            `json:"top_k,omitempty"`
 		TopPSnake                 *float64                        `json:"top_p,omitempty"`
 	}
+	aux.Alias = Alias(*g)
 
 	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
@@ -1489,8 +1497,8 @@ func schemaInt64Ptr(value *flexibleSchemaInt64) *int64 {
 // JSON tags and standard numeric JSON Schema constraints used by SDKs.
 func (s *Schema) UnmarshalJSON(data []byte) error {
 	type schemaAlias Schema
-	type schemaWithFlexibleConstraints struct {
-		*schemaAlias
+	var withConstraints struct {
+		schemaAlias
 		MaxItems      *flexibleSchemaInt64 `json:"maxItems,omitempty"`
 		MaxLength     *flexibleSchemaInt64 `json:"maxLength,omitempty"`
 		MaxProperties *flexibleSchemaInt64 `json:"maxProperties,omitempty"`
@@ -1499,13 +1507,11 @@ func (s *Schema) UnmarshalJSON(data []byte) error {
 		MinProperties *flexibleSchemaInt64 `json:"minProperties,omitempty"`
 	}
 
-	var aux schemaAlias
-	withConstraints := schemaWithFlexibleConstraints{schemaAlias: &aux}
 	if err := schemas.Unmarshal(data, &withConstraints); err != nil {
 		return err
 	}
 
-	*s = Schema(aux)
+	*s = Schema(withConstraints.schemaAlias)
 	s.MaxItems = schemaInt64Ptr(withConstraints.MaxItems)
 	s.MaxLength = schemaInt64Ptr(withConstraints.MaxLength)
 	s.MaxProperties = schemaInt64Ptr(withConstraints.MaxProperties)
@@ -1800,13 +1806,15 @@ type ToolCall struct {
 // google-genai SDKs emit when these parts are replayed back in a follow-up request.
 func (t *ToolCall) UnmarshalJSON(data []byte) error {
 	type Alias ToolCall
-	aux := struct {
-		*Alias
+	var aux struct {
+		Alias
 		ToolTypeSnake string `json:"tool_type,omitempty"`
-	}{Alias: (*Alias)(t)}
+	}
+	aux.Alias = Alias(*t)
 	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*t = ToolCall(aux.Alias)
 	if t.ToolType == "" && aux.ToolTypeSnake != "" {
 		t.ToolType = aux.ToolTypeSnake
 	}
@@ -1828,13 +1836,15 @@ type ToolResponse struct {
 // UnmarshalJSON accepts both camelCase and snake_case, matching ToolCall.
 func (t *ToolResponse) UnmarshalJSON(data []byte) error {
 	type Alias ToolResponse
-	aux := struct {
-		*Alias
+	var aux struct {
+		Alias
 		ToolTypeSnake string `json:"tool_type,omitempty"`
-	}{Alias: (*Alias)(t)}
+	}
+	aux.Alias = Alias(*t)
 	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*t = ToolResponse(aux.Alias)
 	if t.ToolType == "" && aux.ToolTypeSnake != "" {
 		t.ToolType = aux.ToolTypeSnake
 	}
@@ -2439,6 +2449,7 @@ func (c *Citation) UnmarshalJSON(data []byte) error {
 		PublicationDate *dateJSON `json:"publicationDate,omitempty"`
 		Alias
 	}
+	aux.Alias = Alias(*c)
 
 	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
@@ -2786,6 +2797,7 @@ func (g *GenerateContentResponse) UnmarshalJSON(data []byte) error {
 		CreateTime *time.Time `json:"createTime,omitempty"`
 		Alias
 	}
+	aux.Alias = Alias(*g)
 
 	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err

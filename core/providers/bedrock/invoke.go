@@ -78,6 +78,7 @@ func (r *BedrockInvokeRequest) UnmarshalJSON(data []byte) error {
 		// Override Messages to use raw JSON for AI21 normalization
 		Messages json.RawMessage `json:"messages,omitempty"`
 	}
+	aux.Alias = Alias(*r)
 
 	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
@@ -176,6 +177,7 @@ func (b *BedrockContentBlock) UnmarshalJSON(data []byte) error {
 		Signature *string         `json:"signature,omitempty"`
 		Alias
 	}
+	aux.Alias = Alias(*b)
 
 	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err

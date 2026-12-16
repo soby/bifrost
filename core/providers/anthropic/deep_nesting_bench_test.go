@@ -17,12 +17,15 @@ func BenchmarkUnmarshalAnthropicMessageRequestHotPath(b *testing.B) {
 		{"128KiB", 128 << 10},
 		{"1MiB", 1 << 20},
 	} {
-		payload := []byte(`{"model":"claude-sonnet-4-5-20250929","max_tokens":1024,"messages":[{"role":"user","content":"` + strings.Repeat("a", size.bytes) + `"}]}`)
-		b.Run("sonic_alias_"+size.name, func(b *testing.B) {
+		part := strings.Repeat("a", size.bytes/3)
+		payload := []byte(`{"model":"claude-sonnet-4-5-20250929","max_tokens":1024,"messages":[` +
+			`{"role":"user","content":[{"type":"text","text":"` + part + `"}]},` +
+			`{"role":"assistant","content":[{"type":"text","text":"` + part + `"}]},` +
+			`{"role":"user","content":[{"type":"text","text":"` + part + `"}]}]}`)
+		b.Run("sonic_"+size.name, func(b *testing.B) {
 			b.ReportAllocs()
 			for i := 0; i < b.N; i++ {
-				type alias AnthropicMessageRequest
-				var out alias
+				var out AnthropicMessageRequest
 				if err := sonic.Unmarshal(payload, &out); err != nil {
 					b.Fatal(err)
 				}

@@ -40,3 +40,23 @@ func TestDetectInvokeRequestTypeDeepNesting(t *testing.T) {
 		}
 	}
 }
+
+func TestBedrockDecodersPreservePrefilledFields(t *testing.T) {
+	req := BedrockInvokeRequest{ModelID: "preset-model", Stream: true}
+	if err := schemas.Unmarshal([]byte(`{"max_tokens":128}`), &req); err != nil {
+		t.Fatalf("BedrockInvokeRequest Unmarshal error = %v", err)
+	}
+	if req.ModelID != "preset-model" || !req.Stream || req.MaxTokens == nil || *req.MaxTokens != 128 {
+		t.Fatalf("BedrockInvokeRequest = (ModelID=%q, Stream=%v, MaxTokens=%v), want (preset-model, true, 128)",
+			req.ModelID, req.Stream, req.MaxTokens)
+	}
+
+	presetText := "keep-me"
+	block := BedrockContentBlock{Text: &presetText}
+	if err := schemas.Unmarshal([]byte(`{}`), &block); err != nil {
+		t.Fatalf("BedrockContentBlock Unmarshal error = %v", err)
+	}
+	if block.Text == nil || *block.Text != "keep-me" {
+		t.Fatalf("BedrockContentBlock lost prefilled Text: %+v", block)
+	}
+}
