@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"math"
 	"net"
 	"net/http/httputil"
 	"sync"
@@ -40,8 +41,8 @@ import (
 // carries no user values and Client.Transport is shared by every request, so a
 // pointer-keyed map is the only channel available.
 //
-// Buffered (non-streamed) responses go through resp.ReadLimitBody exactly like the
-// default transport. Streamed responses cannot: Response.SetBodyStream resets the
+// Buffered responses use ReadBody except when an optional byte budget needs
+// incremental reads of an unknown length. Response.SetBodyStream resets the
 // body first, and that reset returns fasthttp's pooled request stream to its pool,
 // so the transport parses headers with ResponseHeader.Read and decodes the body
 // itself (chunked via net/http/httputil, Content-Length via contentLengthBody,
@@ -219,7 +220,7 @@ func (t *contextTransport) RoundTrip(hc *fasthttp.HostClient, req *fasthttp.Requ
 			hc.CloseConn(cc)
 			return retryOn(err), watcher.classify(err)
 		}
-		err = readBufferedBody(resp, br, hc.MaxResponseBodySize)
+		err = readBufferedBody(ctx, resp, br, hc.MaxResponseBodySize)
 		hc.ReleaseReader(br)
 		if err != nil {
 			hc.CloseConn(cc)
@@ -230,6 +231,7 @@ func (t *contextTransport) RoundTrip(hc *fasthttp.HostClient, req *fasthttp.Requ
 		// another request may already hold. Same order as the streamed path.
 		watcher.stop()
 		if watcher.wasCancelled() {
+			DiscardResponse(ctx)
 			hc.CloseConn(cc)
 			return false, watcher.cancelErr()
 		}
@@ -327,12 +329,44 @@ func readResponseHeaders(resp *fasthttp.Response, br *bufio.Reader) error {
 // v1.74.0 http.go:1657-1673) once readResponseHeaders has parsed the headers:
 // bodies that HTTP forbids are skipped, and a chunked body's trailer is consumed
 // so a keep-alive connection is left aligned for reuse.
-func readBufferedBody(resp *fasthttp.Response, br *bufio.Reader, maxBodySize int) error {
+func readBufferedBody(ctx context.Context, resp *fasthttp.Response, br *bufio.Reader, maxBodySize int) error {
 	status := resp.Header.StatusCode()
 	if resp.SkipBody || status == fasthttp.StatusNoContent || status == fasthttp.StatusNotModified || (status >= 100 && status <= 199) {
 		return nil
 	}
+	budget := responseBudget(ctx)
+	if budget != nil {
+		length := resp.Header.ContentLength()
+		if length < 0 {
+			// Use the same framing and trailer handling as a streamed call.
+			// Preserve the client's configured maximum, if any.
+			reader := newStreamBodyReader(resp, br)
+			if maxBodySize > 0 && int64(maxBodySize) < math.MaxInt64 {
+				reader = io.LimitReader(reader, int64(maxBodySize)+1)
+			}
+			body, err := readResponseBytes(reader, budget, 0)
+			if maxBodySize > 0 && len(body) > maxBodySize {
+				budget.SetResponseBytes(0, nil)
+				return fasthttp.ErrBodyTooLarge
+			}
+			if err != nil {
+				return err
+			}
+			resp.SetBodyRaw(body)
+			if length != -1 {
+				resp.Header.SetContentLength(len(body))
+			}
+			return nil
+		}
+		if maxBodySize > 0 && length > maxBodySize {
+			return fasthttp.ErrBodyTooLarge
+		}
+		budget.SetResponseBytes(int64(length), nil)
+	}
 	if err := resp.ReadBody(br, maxBodySize); err != nil {
+		if budget != nil {
+			budget.SetResponseBytes(0, nil)
+		}
 		return err
 	}
 	if resp.Header.ContentLength() == -1 {
@@ -401,8 +435,13 @@ func (c *chunkedBody) Read(p []byte) (int, error) {
 	}
 	n, err := c.chunked.Read(p)
 	if errors.Is(err, io.EOF) {
-		if trailerErr := c.resp.Header.ReadTrailer(c.br); trailerErr != nil && !errors.Is(trailerErr, io.EOF) {
-			return n, trailerErr
+		if trailerErr := c.resp.Header.ReadTrailer(c.br); trailerErr != nil {
+			if !errors.Is(trailerErr, io.EOF) {
+				return n, trailerErr
+			}
+			if !c.resp.StreamBody {
+				return n, io.ErrUnexpectedEOF
+			}
 		}
 		c.done = true
 	}

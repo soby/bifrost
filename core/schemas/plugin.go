@@ -315,6 +315,15 @@ type HTTPBodyBudget interface {
 	Close() error
 }
 
+// HTTPResponseBudget is an optional extension of HTTPBodyBudget. Providers
+// report the bytes held by the current attempt, including partial reads.
+// A complete document or event is supplied for decode accounting only and
+// must not be retained. Zero releases the attempt's charge. Calls must be
+// concurrency safe and must never wait for capacity under a provider deadline.
+type HTTPResponseBudget interface {
+	SetResponseBytes(held int64, document []byte)
+}
+
 const BifrostContextKeyHTTPBodyBudget BifrostContextKey = "bifrost-http-body-budget"
 
 type HTTPTransportPlugin interface {

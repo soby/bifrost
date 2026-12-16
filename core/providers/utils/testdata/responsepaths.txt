@@ -1,0 +1,194 @@
+anthropic/anthropic.go BatchCancel CheckAndDecodeBody
+anthropic/anthropic.go BatchCreate CheckAndDecodeBody
+anthropic/anthropic.go BatchList CheckAndDecodeBody
+anthropic/anthropic.go BatchResults CheckAndDecodeBody
+anthropic/anthropic.go BatchRetrieve CheckAndDecodeBody
+anthropic/anthropic.go FileContent CheckAndDecodeBody
+anthropic/anthropic.go FileDelete CheckAndDecodeBody
+anthropic/anthropic.go FileList CheckAndDecodeBody
+anthropic/anthropic.go FileRetrieve CheckAndDecodeBody
+anthropic/anthropic.go FileUpload CheckAndDecodeBody
+anthropic/anthropic.go HandleAnthropicChatCompletionStreaming DoStreamingRequest GetSSEEventReader
+anthropic/anthropic.go HandleAnthropicResponsesStream DoStreamingRequest GetSSEEventReader
+anthropic/anthropic.go Passthrough CheckAndDecodeBody
+anthropic/anthropic.go PassthroughStream DoStreamingRequest
+anthropic/anthropic.go completeRequest CheckAndDecodeBody
+azure/azure.go BatchCancel CheckAndDecodeBody
+azure/azure.go BatchCreate CheckAndDecodeBody
+azure/azure.go BatchList CheckAndDecodeBody
+azure/azure.go BatchRetrieve CheckAndDecodeBody
+azure/azure.go ContainerCreate CheckAndDecodeBody
+azure/azure.go ContainerDelete CheckAndDecodeBody
+azure/azure.go ContainerFileContent CheckAndDecodeBody
+azure/azure.go ContainerFileCreate CheckAndDecodeBody
+azure/azure.go ContainerFileDelete CheckAndDecodeBody
+azure/azure.go ContainerFileList CheckAndDecodeBody
+azure/azure.go ContainerFileRetrieve CheckAndDecodeBody
+azure/azure.go ContainerRetrieve CheckAndDecodeBody
+azure/azure.go FileContent CheckAndDecodeBody
+azure/azure.go FileDelete CheckAndDecodeBody
+azure/azure.go FileList CheckAndDecodeBody
+azure/azure.go FileRetrieve CheckAndDecodeBody
+azure/azure.go FileUpload CheckAndDecodeBody
+azure/azure.go Passthrough CheckAndDecodeBody
+azure/azure.go PassthroughStream DoStreamingRequest
+azure/azure.go SpeechStream DoStreamingRequest
+azure/azure.go VideoDownload CheckAndDecodeBody
+azure/azure.go doGetBlob CheckAndDecodeBody
+azure/azure.go listModelsByKey CheckAndDecodeBody
+azure/realtime.go CreateRealtimeClientSecret CheckAndDecodeBody
+azure/realtime.go parseRealtimeClientSecretError CheckAndDecodeBody
+azure/speech.go listSpeechVoices CheckAndDecodeBody
+azure/speech.go speechShortAudioTranscription CheckAndDecodeBody
+azure/speech.go speechSynthesis CheckAndDecodeBody
+azure/speech.go speechSynthesisStream DoStreamingRequest
+azure/speech.go speechTranscription CheckAndDecodeBody
+bedrock/bedrock.go ChatCompletionStream eventstream.NewDecoder
+bedrock/bedrock.go ResponsesStream eventstream.NewDecoder
+bedrock/bedrock.go TextCompletionStream eventstream.NewDecoder
+bedrock/bedrock.go makeStreamingRequest DoAttemptStreamingHTTPRequest
+bedrock/bedrock.go newInvokeEventStreamReader eventstream.NewDecoder
+bedrock/passthrough.go PassthroughStream DoAttemptStreamingHTTPRequest
+bedrock/realtime.go run eventstream.NewDecoder
+byteplus/byteplus.go VideoDownload CheckAndDecodeBody
+byteplus/byteplus.go doBytePlusRequest CheckAndDecodeBody
+byteplus/byteplus.go doImageStream DoStreamingRequest GetSSEDataReader
+cloudflare/cloudflare.go Decision CheckAndDecodeBody
+cloudflare/cloudflare.go listModelsByKey CheckAndDecodeBody
+cohere/cohere.go ChatCompletionStream DoStreamingRequest GetSSEDataReader
+cohere/cohere.go ModelRetrieve CheckAndDecodeBody
+cohere/cohere.go ResponsesStream DoStreamingRequest GetSSEDataReader
+cohere/cohere.go listModelsByKey CheckAndDecodeBody
+databricks/decision.go Decision CheckAndDecodeBody
+elevenlabs/elevenlabs.go Speech CheckAndDecodeBody
+elevenlabs/elevenlabs.go SpeechStream DoStreamingRequest
+elevenlabs/elevenlabs.go Transcription CheckAndDecodeBody
+elevenlabs/soundgeneration.go soundGeneration CheckAndDecodeBody
+gemini/batch.go downloadBatchResultsFile CheckAndDecodeBody
+gemini/cachedcontents.go CachedContentCreate CheckAndDecodeBody
+gemini/cachedcontents.go cachedContentListByKey CheckAndDecodeBody
+gemini/cachedcontents.go cachedContentRetrieveByKey CheckAndDecodeBody
+gemini/cachedcontents.go cachedContentUpdateByKey CheckAndDecodeBody
+gemini/gemini.go BatchCreate CheckAndDecodeBody
+gemini/gemini.go CountTokens CheckAndDecodeBody
+gemini/gemini.go FileUpload CheckAndDecodeBody
+gemini/gemini.go HandleGeminiChatCompletionStream DoStreamingRequest bufio.NewReaderSize GetSSEDataReader
+gemini/gemini.go HandleGeminiResponsesStream DoStreamingRequest bufio.NewReaderSize GetSSEDataReader
+gemini/gemini.go Passthrough CheckAndDecodeBody
+gemini/gemini.go PassthroughStream DoStreamingRequest
+gemini/gemini.go SpeechStream DoStreamingRequest GetSSEDataReader
+gemini/gemini.go TranscriptionStream DoStreamingRequest GetSSEDataReader
+gemini/gemini.go VideoDownload CheckAndDecodeBody
+gemini/gemini.go VideoGeneration CheckAndDecodeBody
+gemini/gemini.go batchListByKey CheckAndDecodeBody
+gemini/gemini.go batchResultsByKey CheckAndDecodeBody
+gemini/gemini.go batchRetrieveByKey CheckAndDecodeBody
+gemini/gemini.go fileListByKey CheckAndDecodeBody
+gemini/gemini.go fileRetrieveByKey CheckAndDecodeBody
+gemini/utils.go downloadImageFromURL CheckAndDecodeBody
+huggingface/huggingface.go ImageEditStream DoStreamingRequest GetSSEDataReader
+huggingface/huggingface.go ImageGenerationStream DoStreamingRequest GetSSEDataReader
+huggingface/huggingface.go completeRequest CheckAndDecodeBody
+huggingface/huggingface.go listModelsByKey CheckAndDecodeBody
+huggingface/utils.go downloadAudioFromURL CheckAndDecodeBody
+huggingface/utils.go getModelInferenceProviderMapping CheckAndDecodeBody
+minimax/errors.go parseMiniMaxError CheckAndDecodeBody
+minimax/minimax.go VideoDownload CheckAndDecodeBody
+minimax/minimax.go doMiniMaxMultipartRequest CheckAndDecodeBody
+minimax/minimax.go doMiniMaxRequest CheckAndDecodeBody
+minimax/minimax.go streamMiniMaxSSE DoStreamingRequest GetSSEDataReader
+mistral/mistral.go OCR CheckAndDecodeBody
+mistral/mistral.go Transcription CheckAndDecodeBody
+mistral/mistral.go TranscriptionStream DoStreamingRequest GetSSEEventReader
+nebius/nebius.go ImageGeneration CheckAndDecodeBody
+ollama/decision.go parseOllamaDecisionError CheckAndDecodeBody
+ollama/ollama.go Decision CheckAndDecodeBody
+openai/openai.go BatchCancel CheckAndDecodeBody
+openai/openai.go BatchCreate CheckAndDecodeBody
+openai/openai.go BatchList CheckAndDecodeBody
+openai/openai.go BatchResults CheckAndDecodeBody
+openai/openai.go BatchRetrieve CheckAndDecodeBody
+openai/openai.go ContainerFileContent CheckAndDecodeBody
+openai/openai.go ContainerFileCreate CheckAndDecodeBody
+openai/openai.go ContainerFileDelete CheckAndDecodeBody
+openai/openai.go ContainerFileList CheckAndDecodeBody
+openai/openai.go ContainerFileRetrieve CheckAndDecodeBody
+openai/openai.go FileContent CheckAndDecodeBody
+openai/openai.go FileDelete CheckAndDecodeBody
+openai/openai.go FileList CheckAndDecodeBody
+openai/openai.go FileRetrieve CheckAndDecodeBody
+openai/openai.go FileUpload CheckAndDecodeBody
+openai/openai.go HandleOpenAIChatCompletionStreaming DoStreamingRequest GetSSEDataReader
+openai/openai.go HandleOpenAIImageEditStreamRequest DoStreamingRequest GetSSEDataReader
+openai/openai.go HandleOpenAIImageGenerationStreaming DoStreamingRequest GetSSEDataReader
+openai/openai.go HandleOpenAIResponsesStreaming DoStreamingRequest GetSSEDataReader
+openai/openai.go HandleOpenAISpeechStreamRequest DoStreamingRequest GetSSEDataReader
+openai/openai.go HandleOpenAITextCompletionStreaming DoStreamingRequest GetSSEDataReader
+openai/openai.go HandleOpenAITranscriptionStreamRequest DoStreamingRequest GetSSEDataReader
+openai/openai.go HandleOpenAIVideoDeleteRequest CheckAndDecodeBody
+openai/openai.go HandleOpenAIVideoEditRequest CheckAndDecodeBody
+openai/openai.go HandleOpenAIVideoGenerationRequest CheckAndDecodeBody
+openai/openai.go HandleOpenAIVideoListRequest CheckAndDecodeBody
+openai/openai.go HandleOpenAIVideoRetrieveRequest CheckAndDecodeBody
+openai/openai.go Passthrough CheckAndDecodeBody
+openai/openai.go PassthroughStream DoStreamingRequest
+openai/openai.go VideoDownload CheckAndDecodeBody
+openai/openai.go VideoRemix CheckAndDecodeBody
+openai/realtime.go CreateRealtimeClientSecret CheckAndDecodeBody
+openai/responseslifecycle.go ResponsesRetrieveStream DoStreamingRequest GetSSEDataReader
+openrouter/errors.go parseOpenRouterError CheckAndDecodeBody
+openrouter/openrouter.go Decision CheckAndDecodeBody
+perplexity/perplexity.go completeRequest CheckAndDecodeBody
+replicate/replicate.go ChatCompletionStream GetSSEEventReader
+replicate/replicate.go FileDelete CheckAndDecodeBody
+replicate/replicate.go FileList CheckAndDecodeBody
+replicate/replicate.go FileRetrieve CheckAndDecodeBody
+replicate/replicate.go FileUpload CheckAndDecodeBody
+replicate/replicate.go ImageEditStream GetSSEEventReader
+replicate/replicate.go ImageGenerationStream GetSSEEventReader
+replicate/replicate.go ResponsesStream DoStreamingRequest GetSSEEventReader
+replicate/replicate.go TextCompletionStream GetSSEEventReader
+replicate/replicate.go VideoDownload CheckAndDecodeBody
+replicate/replicate.go VideoRetrieve CheckAndDecodeBody
+replicate/replicate.go createPrediction CheckAndDecodeBody
+replicate/replicate.go getPrediction CheckAndDecodeBody
+replicate/utils.go listenToReplicateStreamURL DoStreamingRequest
+runware/runware.go Passthrough CheckAndDecodeBody
+runware/runware.go VideoDownload CheckAndDecodeBody
+runware/runware.go handleImageInference CheckAndDecodeBody
+runware/runware.go sendTaskArray CheckAndDecodeBody
+runway/runway.go HandleRunwayImageTask CheckAndDecodeBody
+runway/runway.go VideoDownload CheckAndDecodeBody
+runway/runway.go VideoGeneration CheckAndDecodeBody
+runway/runway.go VideoRetrieve CheckAndDecodeBody
+runway/runway.go retrieveRunwayTask CheckAndDecodeBody
+sagemaker/passthrough.go Passthrough CheckAndDecodeBody
+sagemaker/passthrough.go PassthroughStream DoStreamingRequest
+sagemaker/passthrough.go Read eventstream.NewDecoder
+sarvam/sarvam.go Speech CheckAndDecodeBody
+sarvam/sarvam.go SpeechStream DoStreamingRequest
+sarvam/sarvam.go Transcription CheckAndDecodeBody
+sgl/decision.go Decision CheckAndDecodeBody
+sgl/decision.go parseSGLDecisionError CheckAndDecodeBody
+typesafe/decision.go HandleTypesafeDecisionRequest CheckAndDecodeBody
+typesafe/errors.go parseTypesafeError CheckAndDecodeBody
+typesafe/typesafe.go fetchNativeCatalog CheckAndDecodeBody
+utils/sse.go newDefaultSSEDataReader bufio.NewScanner
+utils/sse.go newDefaultSSEEventReader bufio.NewScanner
+utils/utils.go DrainNonSSEStreamReader bufio.NewReaderSize
+utils/utils.go handleProviderAPIError CheckAndDecodeBody
+vertex/cachedcontents.go CachedContentCreate CheckAndDecodeBody
+vertex/cachedcontents.go cachedContentListByKey CheckAndDecodeBody
+vertex/cachedcontents.go cachedContentRetrieveByKey CheckAndDecodeBody
+vertex/cachedcontents.go cachedContentUpdateByKey CheckAndDecodeBody
+vertex/errors.go parseVertexErrorBody CheckAndDecodeBody
+vertex/vertex.go Passthrough CheckAndDecodeBody
+vertex/vertex.go PassthroughStream DoStreamingRequest
+vertex/vertex.go VideoDownload CheckAndDecodeBody
+vertex/vertex.go VideoGeneration CheckAndDecodeBody
+vllm/decision.go Decision CheckAndDecodeBody
+vllm/decision.go parseVLLMDecisionError CheckAndDecodeBody
+vllm/vllm.go TranscriptionStream DoStreamingRequest GetSSEDataReader
+vllm/vllm.go callVLLMRerankEndpoint CheckAndDecodeBody
+wafer/wafer.go FileUpload CheckAndDecodeBody
+xai/realtime.go CreateRealtimeClientSecret CheckAndDecodeBody

@@ -542,18 +542,49 @@ func DoStreamingRequest(ctx context.Context, client *fasthttp.Client, req *fasth
 // still streams from the provider's socket, and an untimed io.ReadAll would
 // misattribute that wait to Bifrost overhead.
 type upstreamTimingBody struct {
-	inner io.ReadCloser
-	ctx   context.Context
+	budget   schemas.HTTPResponseBudget
+	held     int64
+	complete bool
+	closed   bool
+	mu       sync.Mutex
+	inner    io.ReadCloser
+	ctx      context.Context
 }
 
 func (b *upstreamTimingBody) Read(p []byte) (int, error) {
 	start := time.Now()
 	n, err := b.inner.Read(p)
 	schemas.ObserveUpstreamWait(b.ctx, start)
+	if b.budget != nil {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		if b.closed {
+			return n, err
+		}
+		b.held += int64(n)
+		if err != nil && err != io.EOF {
+			b.held = 0
+		}
+		b.budget.SetResponseBytes(b.held, nil)
+		if err == io.EOF {
+			b.complete = true
+		}
+	}
 	return n, err
 }
 
-func (b *upstreamTimingBody) Close() error { return b.inner.Close() }
+func (b *upstreamTimingBody) Close() error {
+	err := b.inner.Close()
+	if b.budget != nil {
+		b.mu.Lock()
+		if !b.complete && !b.closed {
+			b.budget.SetResponseBytes(0, nil)
+		}
+		b.closed = true
+		b.mu.Unlock()
+	}
+	return err
+}
 
 // DoHTTPRequest performs a net/http request and records the wait as upstream
 // latency. Used by the paths that don't go through fasthttp — Bedrock, which
@@ -591,7 +622,7 @@ func DoHTTPRequest(client *http.Client, req *http.Request) (*http.Response, erro
 	resp, err := client.Do(withConnectionTrace(req))
 	schemas.ObserveUpstreamWait(req.Context(), startTime)
 	if err == nil && resp != nil && resp.Body != nil {
-		resp.Body = &upstreamTimingBody{inner: resp.Body, ctx: req.Context()}
+		resp.Body = &upstreamTimingBody{inner: resp.Body, ctx: req.Context(), budget: responseBudget(req.Context())}
 	}
 	return resp, err
 }
@@ -3322,6 +3353,10 @@ func CheckOperationAllowed(defaultProvider schemas.ModelProvider, config *schema
 // fasthttp's buffer pool. Content codings are decoded in reverse application order,
 // as required by RFC 9110, using the shared pooled readers.
 func CheckAndDecodeBody(resp *fasthttp.Response) ([]byte, error) {
+	return decodeBody(resp, nil)
+}
+
+func decodeBody(resp *fasthttp.Response, budget schemas.HTTPResponseBudget) ([]byte, error) {
 	body := resp.Body()
 	if len(body) == 0 {
 		return nil, nil
@@ -3337,6 +3372,12 @@ func CheckAndDecodeBody(resp *fasthttp.Response) ([]byte, error) {
 	for i := len(encodings) - 1; i >= 0; i-- {
 		encoding := strings.TrimSpace(encodings[i])
 		reader := bytes.NewReader(result)
+		// The response still owns its wire bytes. Stacked encodings may
+		// also hold an intermediate buffer during the next decoding pass.
+		held := int64(len(body))
+		if i != len(encodings)-1 {
+			held += int64(len(result))
+		}
 
 		// Release on the Acquire error paths too: zstd.NewReader's contract is to
 		// return the decoder alongside its error, so a bare return could drop one
@@ -3351,7 +3392,7 @@ func CheckAndDecodeBody(resp *fasthttp.Response) ([]byte, error) {
 				ReleaseGzipReader(gz)
 				return nil, fmt.Errorf("decode %s response body: %w", encoding, err)
 			}
-			result, err = io.ReadAll(gz)
+			result, err = readResponseBytes(gz, budget, held)
 			ReleaseGzipReader(gz)
 			if err != nil {
 				return nil, fmt.Errorf("decode %s response body: %w", encoding, err)
@@ -3362,7 +3403,7 @@ func CheckAndDecodeBody(resp *fasthttp.Response) ([]byte, error) {
 				ReleaseFlateReader(fr)
 				return nil, fmt.Errorf("decode %s response body: %w", encoding, err)
 			}
-			result, err = io.ReadAll(fr)
+			result, err = readResponseBytes(fr, budget, held)
 			ReleaseFlateReader(fr)
 			if err != nil {
 				return nil, fmt.Errorf("decode %s response body: %w", encoding, err)
@@ -3370,7 +3411,7 @@ func CheckAndDecodeBody(resp *fasthttp.Response) ([]byte, error) {
 		case "br":
 			br := AcquireBrotliReader(reader)
 			var err error
-			result, err = io.ReadAll(br)
+			result, err = readResponseBytes(br, budget, held)
 			ReleaseBrotliReader(br)
 			if err != nil {
 				return nil, fmt.Errorf("decode %s response body: %w", encoding, err)
@@ -3381,7 +3422,7 @@ func CheckAndDecodeBody(resp *fasthttp.Response) ([]byte, error) {
 				ReleaseZstdDecoder(dec)
 				return nil, fmt.Errorf("decode %s response body: %w", encoding, err)
 			}
-			result, err = io.ReadAll(dec)
+			result, err = readResponseBytes(dec, budget, held)
 			ReleaseZstdDecoder(dec)
 			if err != nil {
 				return nil, fmt.Errorf("decode %s response body: %w", encoding, err)
@@ -4404,6 +4445,8 @@ func NewIdleTimeoutReader(reader io.Reader, bodyStream io.Reader, timeout time.D
 
 func (r *idleTimeoutReader) cleanup() {
 	r.cleanupOnce.Do(func() {
+		// A provider can stop after its final event without reading EOF.
+		DiscardResponse(r.ctx)
 		if r.timer.Stop() {
 			r.timerDoneOnce.Do(func() { close(r.timerDone) })
 			return

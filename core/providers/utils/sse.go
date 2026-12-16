@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	sseInitialBufSize = 8 * 1024        // 8KB — sufficient for >99.9% of SSE lines
+	sseInitialBufSize = 8 * 1024         // 8KB — sufficient for >99.9% of SSE lines
 	sseMaxBufSize     = 10 * 1024 * 1024 // 10MB — allow large tokens (tool calls, audio)
 )
 
@@ -91,6 +91,14 @@ type SSEReaderFactory struct {
 // If enterprise has injected an SSEReaderFactory via context, uses that.
 // Otherwise returns a default implementation wrapping bufio.NewScanner.
 func GetSSEDataReader(ctx *schemas.BifrostContext, reader io.Reader) SSEDataReader {
+	if budget := responseBudget(ctx); budget != nil {
+		input := &responseReader{Reader: reader, budget: budget}
+		return &budgetedSSEData{makeSSEDataReader(ctx, input), input}
+	}
+	return makeSSEDataReader(ctx, reader)
+}
+
+func makeSSEDataReader(ctx *schemas.BifrostContext, reader io.Reader) SSEDataReader {
 	if ctx != nil {
 		if factory, ok := ctx.Value(schemas.BifrostContextKeySSEReaderFactory).(*SSEReaderFactory); ok && factory != nil && factory.NewDataReader != nil {
 			return factory.NewDataReader(reader)
@@ -103,6 +111,14 @@ func GetSSEDataReader(ctx *schemas.BifrostContext, reader io.Reader) SSEDataRead
 // If enterprise has injected an SSEReaderFactory via context, uses that.
 // Otherwise returns a default implementation wrapping bufio.NewScanner.
 func GetSSEEventReader(ctx *schemas.BifrostContext, reader io.Reader) SSEEventReader {
+	if budget := responseBudget(ctx); budget != nil {
+		input := &responseReader{Reader: reader, budget: budget}
+		return &budgetedSSEEvent{makeSSEEventReader(ctx, input), input}
+	}
+	return makeSSEEventReader(ctx, reader)
+}
+
+func makeSSEEventReader(ctx *schemas.BifrostContext, reader io.Reader) SSEEventReader {
 	if ctx != nil {
 		if factory, ok := ctx.Value(schemas.BifrostContextKeySSEReaderFactory).(*SSEReaderFactory); ok && factory != nil && factory.NewEventReader != nil {
 			return factory.NewEventReader(reader)

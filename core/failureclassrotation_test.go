@@ -1076,3 +1076,29 @@ func TestStampEndedStreamAttempt(t *testing.T) {
 		}
 	})
 }
+
+type attemptedBytes int64
+
+func (b *attemptedBytes) SetResponseBytes(n int64, _ []byte) { *b = attemptedBytes(n) }
+
+func TestRetryDiscardsResponseBeforeNextAttempt(t *testing.T) {
+	ctx := rotationTestContext()
+	var held attemptedBytes
+	ctx.SetTrustedValue(schemas.BifrostContextKeyHTTPBodyBudget, &held)
+	calls := 0
+	handler := func(schemas.Key) (string, *schemas.BifrostError) {
+		if held != 0 {
+			t.Fatalf("retry still held %d bytes", held)
+		}
+		calls++
+		held = attemptedBytes(calls)
+		if calls == 1 {
+			return "", providerError(429, "insufficient_quota", "insufficient_quota", "retry")
+		}
+		return "ok", nil
+	}
+	_, failure := executeRequestWithRetries(ctx, createTestConfig(1, 0, 0), handler, nil, schemas.ChatCompletionRequest, schemas.OpenAI, "x", nil, NewDefaultLogger(schemas.LogLevelError))
+	if failure != nil || calls != 2 || held != 2 {
+		t.Fatalf("calls=%d held=%d err=%v", calls, held, failure)
+	}
+}

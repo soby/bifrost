@@ -51,6 +51,7 @@ func (r *LargeResponseReader) Close() error {
 	// before we read BifrostContextKeyConnectionClosed. The goroutine's done-branch can set the
 	// flag when ctx.Err() != nil, so checking it before cleanup would miss that interleaving and
 	// fall through to fasthttp.ReleaseResponse on an already-torn-down conn (nil-deref in connsCleaner).
+	defer DiscardResponse(r.ctx)
 	if r.cleanup != nil {
 		r.cleanup()
 		r.cleanup = nil
@@ -157,11 +158,21 @@ func FinalizeResponseWithLargeDetection(
 		}()
 	}
 
+	budget := responseBudget(ctx)
+	if budget != nil {
+		defer func() {
+			// Only the decoded document survives a successful buffered
+			// read. A streamed response owns its prefetch until Close.
+			if !isLarge {
+				budget.SetResponseBytes(int64(len(body)), body)
+			}
+		}()
+	}
 	responseThreshold, _ := ctx.Value(schemas.BifrostContextKeyLargeResponseThreshold).(int64)
 
 	// No threshold — normal buffered read (feature-off path)
 	if responseThreshold <= 0 {
-		body, err := CheckAndDecodeBody(resp)
+		body, err := decodeBody(resp, budget)
 		if err != nil {
 			return nil, false, NewBifrostOperationError(schemas.ErrProviderResponseDecode, err)
 		}
@@ -177,7 +188,7 @@ func FinalizeResponseWithLargeDetection(
 		if logger != nil && contentLength > 0 && int64(contentLength) > responseThreshold {
 			logger.Warn("large-response fallback to buffered path: content_length=%d threshold=%d body_stream_nil=true", contentLength, responseThreshold)
 		}
-		body, err := CheckAndDecodeBody(resp)
+		body, err := decodeBody(resp, budget)
 		if err != nil {
 			return nil, false, NewBifrostOperationError(schemas.ErrProviderResponseDecode, err)
 		}
@@ -211,7 +222,7 @@ func FinalizeResponseWithLargeDetection(
 
 	// Known small response — read from stream, return body for normal parsing
 	if contentLength > 0 && int64(contentLength) <= responseThreshold {
-		bodyBytes, readErr := io.ReadAll(reader)
+		bodyBytes, readErr := readResponseBytes(reader, budget, 0)
 		cleanup()
 		if readErr != nil {
 			return nil, false, largeResponseReadError(readErr)
@@ -223,7 +234,7 @@ func FinalizeResponseWithLargeDetection(
 	// to determine if response is truly large. Responses within threshold are returned
 	// buffered for normal parsing/logging; only responses exceeding threshold are streamed.
 	if contentLength <= 0 {
-		bodyBytes, readErr := io.ReadAll(io.LimitReader(reader, responseThreshold+1))
+		bodyBytes, readErr := readResponseBytes(io.LimitReader(reader, responseThreshold+1), budget, 0)
 		if readErr != nil {
 			cleanup()
 			return nil, false, largeResponseReadError(readErr)
@@ -257,6 +268,9 @@ func FinalizeResponseWithLargeDetection(
 	prefetchSize := 64 * 1024 // default
 	if ps, ok := ctx.Value(schemas.BifrostContextKeyLargePayloadPrefetchSize).(int); ok && ps > 0 {
 		prefetchSize = ps
+	}
+	if budget != nil {
+		budget.SetResponseBytes(int64(prefetchSize), nil)
 	}
 	prefetchBuf := make([]byte, prefetchSize)
 	n, readErr := io.ReadFull(reader, prefetchBuf)

@@ -8047,6 +8047,9 @@ func executeRequestWithRetries[T any](
 			}
 		}
 
+		if bifrostError != nil {
+			providerUtils.DiscardResponse(ctx)
+		}
 		logger.Debug("request %s for provider %s completed", requestType, providerKey)
 
 		// Check if successful or if we should retry
