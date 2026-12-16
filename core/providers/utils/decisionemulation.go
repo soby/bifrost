@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	schemas "github.com/maximhq/bifrost/core/schemas"
 )
 
@@ -418,7 +417,7 @@ func recoverFlattenedDecisionArguments(argumentsJSON []byte, names []string) (ma
 				// A well-formed answer object among flattened ones is complete
 				// on its own; no sibling field may attach to it.
 				var fields map[string]json.RawMessage
-				if err := sonic.Unmarshal(value, &fields); err != nil {
+				if err := schemas.Unmarshal(value, &fields); err != nil {
 					return nil, false
 				}
 				fieldsByQuestion[key] = fields
@@ -461,7 +460,7 @@ func recoverFlattenedDecisionArguments(argumentsJSON []byte, names []string) (ma
 			return nil, false
 		}
 		var answer emulatedAnswer
-		if err := sonic.Unmarshal(encoded, &answer); err != nil {
+		if err := schemas.Unmarshal(encoded, &answer); err != nil {
 			return nil, false
 		}
 		recovered[name] = answer
@@ -479,7 +478,7 @@ func parseStringifiedAnswerObject(value json.RawMessage) (map[string]json.RawMes
 		return nil, false
 	}
 	var s string
-	if err := sonic.Unmarshal(value, &s); err != nil {
+	if err := schemas.Unmarshal(value, &s); err != nil {
 		return nil, false
 	}
 	s = strings.TrimSpace(s)
@@ -487,7 +486,7 @@ func parseStringifiedAnswerObject(value json.RawMessage) (map[string]json.RawMes
 		return nil, false
 	}
 	var fields map[string]json.RawMessage
-	if err := sonic.Unmarshal([]byte(s), &fields); err != nil {
+	if err := schemas.Unmarshal([]byte(s), &fields); err != nil {
 		return nil, false
 	}
 	return fields, true
@@ -499,7 +498,7 @@ func parseStringifiedAnswerObject(value json.RawMessage) (map[string]json.RawMes
 // any other value must itself be valid JSON.
 func parseLeakedParameterTag(value json.RawMessage) (string, json.RawMessage, bool) {
 	var s string
-	if err := sonic.Unmarshal(value, &s); err != nil {
+	if err := schemas.Unmarshal(value, &s); err != nil {
 		return "", nil, false
 	}
 	s = strings.TrimSpace(s)
@@ -517,7 +516,7 @@ func parseLeakedParameterTag(value json.RawMessage) (string, json.RawMessage, bo
 	}
 	text := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(rest[end+2:]), "</parameter>"))
 	if field == "choice" {
-		encoded, err := sonic.Marshal(text)
+		encoded, err := schemas.Marshal(text)
 		if err != nil {
 			return "", nil, false
 		}
@@ -537,7 +536,7 @@ func parseLeakedParameterTag(value json.RawMessage) (string, json.RawMessage, bo
 // fabricated result.
 func ParseDecisionAnswers(argumentsJSON []byte, questions []schemas.DecisionQuestion, names []string) ([]schemas.DecisionAnswer, error) {
 	var raw map[string]emulatedAnswer
-	if err := sonic.Unmarshal(argumentsJSON, &raw); err != nil {
+	if err := schemas.Unmarshal(argumentsJSON, &raw); err != nil {
 		recovered, ok := recoverFlattenedDecisionArguments(argumentsJSON, names)
 		if !ok {
 			return nil, fmt.Errorf("decision tool-call arguments are not a JSON object: %w", err)

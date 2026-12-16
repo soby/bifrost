@@ -14,7 +14,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/tidwall/gjson"
@@ -943,7 +942,7 @@ func extractGeminiURLContextMetadata(v interface{}) *URLContextMetadata {
 		return nil
 	}
 	var meta URLContextMetadata
-	if err := sonic.Unmarshal(b, &meta); err != nil {
+	if err := schemas.Unmarshal(b, &meta); err != nil {
 		return nil
 	}
 	return &meta
@@ -963,7 +962,7 @@ func extractGeminiLogprobsResult(v interface{}) *LogprobsResult {
 		return nil
 	}
 	var result LogprobsResult
-	if err := sonic.Unmarshal(b, &result); err != nil {
+	if err := schemas.Unmarshal(b, &result); err != nil {
 		return nil
 	}
 	return &result
@@ -983,7 +982,7 @@ func extractGeminiAdditionalCandidates(v interface{}) []*Candidate {
 		return nil
 	}
 	var candidates []*Candidate
-	if err := sonic.Unmarshal(b, &candidates); err != nil {
+	if err := schemas.Unmarshal(b, &candidates); err != nil {
 		return nil
 	}
 	return candidates
@@ -1026,12 +1025,12 @@ func extractGeminiSafetyRatings(v interface{}) []*SafetyRating {
 	if ratings, ok := v.([]*SafetyRating); ok {
 		return ratings
 	}
-	b, err := sonic.Marshal(v)
+	b, err := schemas.Marshal(v)
 	if err != nil {
 		return nil
 	}
 	var ratings []*SafetyRating
-	if err := sonic.Unmarshal(b, &ratings); err != nil {
+	if err := schemas.Unmarshal(b, &ratings); err != nil {
 		return nil
 	}
 	return ratings
@@ -1047,12 +1046,12 @@ func extractGeminiAvgLogprobs(v interface{}) (float64, bool) {
 	case float32:
 		return float64(val), true
 	default:
-		b, err := sonic.Marshal(v)
+		b, err := schemas.Marshal(v)
 		if err != nil {
 			return 0, false
 		}
 		var f float64
-		if err := sonic.Unmarshal(b, &f); err != nil {
+		if err := schemas.Unmarshal(b, &f); err != nil {
 			return 0, false
 		}
 		return f, true
@@ -2097,7 +2096,7 @@ func nativePartPayload(part *Part) json.RawMessage {
 	if part == nil || (part.ToolCall == nil && part.ToolResponse == nil) {
 		return nil
 	}
-	encoded, err := sonic.Marshal([]*Part{part})
+	encoded, err := schemas.Marshal([]*Part{part})
 	if err != nil {
 		return nil
 	}
@@ -2110,7 +2109,7 @@ func nativePartsFromItem(item *schemas.ResponsesMessage) []*Part {
 		return nil
 	}
 	var parts []*Part
-	if err := sonic.Unmarshal(item.ProviderNativeParts, &parts); err != nil {
+	if err := schemas.Unmarshal(item.ProviderNativeParts, &parts); err != nil {
 		return nil
 	}
 	return parts
@@ -3449,7 +3448,7 @@ func extractGeminiNativeTools(v interface{}) []Tool {
 		return nil
 	}
 	var tools []Tool
-	if err := sonic.Unmarshal(b, &tools); err != nil {
+	if err := schemas.Unmarshal(b, &tools); err != nil {
 		return nil
 	}
 	return tools
@@ -3633,12 +3632,12 @@ func extractServerSideToolParts(v any) []*Part {
 	if parts, ok := v.([]*Part); ok {
 		return parts
 	}
-	b, err := sonic.Marshal(v)
+	b, err := schemas.Marshal(v)
 	if err != nil {
 		return nil
 	}
 	var parts []*Part
-	if err := sonic.Unmarshal(b, &parts); err != nil {
+	if err := schemas.Unmarshal(b, &parts); err != nil {
 		return nil
 	}
 	return parts

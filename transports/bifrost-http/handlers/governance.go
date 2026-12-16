@@ -14,7 +14,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	"github.com/google/uuid"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -5506,7 +5505,7 @@ func (h *GovernanceHandler) createPricingOverride(ctx *fasthttp.RequestCtx) {
 		return
 	}
 
-	patchJSON, err := sonic.Marshal(req.Patch)
+	patchJSON, err := schemas.Marshal(req.Patch)
 	if err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid patch")
 		return
@@ -5627,7 +5626,7 @@ func (h *GovernanceHandler) updatePricingOverride(ctx *fasthttp.RequestCtx) {
 	// Patch JSON: always replace in full with whatever is provided (or keep existing if omitted).
 	pricingPatchJSON := existing.PricingPatchJSON
 	if req.Patch != nil {
-		b, err := sonic.Marshal(req.Patch)
+		b, err := schemas.Marshal(req.Patch)
 		if err != nil {
 			SendError(ctx, fasthttp.StatusBadRequest, "Invalid patch")
 			return

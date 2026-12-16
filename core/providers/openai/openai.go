@@ -15,8 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
-
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/providers/utils/tokencache"
 	schemas "github.com/maximhq/bifrost/core/schemas"
@@ -451,7 +449,7 @@ func HandleOpenAITextCompletionRequest(
 		}
 		if len(lpResult.ResponseBody) > 0 {
 			response := &schemas.BifrostTextCompletionResponse{}
-			if err := sonic.Unmarshal(lpResult.ResponseBody, response); err != nil {
+			if err := schemas.Unmarshal(lpResult.ResponseBody, response); err != nil {
 				return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 			}
 			response.Usage.PreserveTokenCountZeros(lpResult.ResponseBody, "usage.prompt_tokens", "usage.completion_tokens")
@@ -824,10 +822,10 @@ func HandleOpenAITextCompletionStreaming(
 			} else {
 
 				// Quick check for error field (allocation-free using sonic.GetFromString)
-				if errorNode, _ := sonic.GetFromString(jsonData, "error"); errorNode.Exists() {
+				if schemas.HasFieldFromString(jsonData, "error") {
 					// Only unmarshal when we know there's an error
 					var bifrostErr schemas.BifrostError
-					if err := sonic.UnmarshalString(jsonData, &bifrostErr); err == nil {
+					if err := schemas.UnmarshalString(jsonData, &bifrostErr); err == nil {
 						if bifrostErr.Error != nil && bifrostErr.Error.Message != "" {
 							applyStreamErrorStatus(&bifrostErr)
 							ctx.SetValue(schemas.BifrostContextKeyStreamEndIndicator, true)
@@ -840,7 +838,7 @@ func HandleOpenAITextCompletionStreaming(
 				// Parse into bifrost response. Timed as the "response-parse" stream phase
 				// (per-event JSON decode).
 				parseStart := time.Now()
-				umErr := sonic.UnmarshalString(jsonData, &response)
+				umErr := schemas.UnmarshalString(jsonData, &response)
 				schemas.AddStreamParse(ctx, time.Since(parseStart))
 				if umErr != nil {
 					logger.Warn("Failed to parse stream response: %v", umErr)
@@ -1108,7 +1106,7 @@ func HandleOpenAIChatCompletionRequest(
 		}
 		if len(lpResult.ResponseBody) > 0 {
 			response := &schemas.BifrostChatResponse{}
-			if err := sonic.Unmarshal(lpResult.ResponseBody, response); err != nil {
+			if err := schemas.Unmarshal(lpResult.ResponseBody, response); err != nil {
 				return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 			}
 			response.Usage.PreserveTokenCountZeros(lpResult.ResponseBody, "usage.prompt_tokens", "usage.completion_tokens")
@@ -1608,10 +1606,10 @@ func HandleOpenAIChatCompletionStreaming(
 			jsonData := string(data)
 
 			// Quick check for error field (allocation-free using sonic.GetFromString)
-			if errorNode, _ := sonic.GetFromString(jsonData, "error"); errorNode.Exists() {
+			if schemas.HasFieldFromString(jsonData, "error") {
 				// Only unmarshal when we know there's an error
 				var bifrostErr schemas.BifrostError
-				if err := sonic.UnmarshalString(jsonData, &bifrostErr); err == nil {
+				if err := schemas.UnmarshalString(jsonData, &bifrostErr); err == nil {
 					if bifrostErr.Error != nil && bifrostErr.Error.Message != "" {
 						applyStreamErrorStatus(&bifrostErr)
 						ctx.SetValue(schemas.BifrostContextKeyStreamEndIndicator, true)
@@ -1642,7 +1640,7 @@ func HandleOpenAIChatCompletionStreaming(
 			} else {
 				// Per-event decode -> "response-parse" (Serialization) stream phase.
 				parseStart := time.Now()
-				umErr := sonic.UnmarshalString(jsonData, &response)
+				umErr := schemas.UnmarshalString(jsonData, &response)
 				schemas.AddStreamParse(ctx, time.Since(parseStart))
 				if umErr != nil {
 					logger.Warn("Failed to parse stream response: %v", umErr)
@@ -2107,7 +2105,7 @@ func HandleOpenAIResponsesRequest(
 		}
 		if len(lpResult.ResponseBody) > 0 {
 			response := &schemas.BifrostResponsesResponse{}
-			if err := sonic.Unmarshal(lpResult.ResponseBody, response); err != nil {
+			if err := schemas.Unmarshal(lpResult.ResponseBody, response); err != nil {
 				return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 			}
 			response.Usage.PreserveTokenCountZeros(lpResult.ResponseBody, "usage.input_tokens", "usage.output_tokens")
@@ -2492,7 +2490,7 @@ func HandleOpenAIResponsesStreaming(
 			} else {
 				// Per-event decode -> "response-parse" (Serialization) stream phase.
 				parseStart := time.Now()
-				umErr := sonic.UnmarshalString(jsonData, &response)
+				umErr := schemas.UnmarshalString(jsonData, &response)
 				if umErr != nil {
 					// shell_call_output_content.delta sends `delta` as an object, which the
 					// string field rejects; without this fallback the event is dropped.
@@ -2660,7 +2658,7 @@ func HandleOpenAIEmbeddingRequest(
 		}
 		if len(lpResult.ResponseBody) > 0 {
 			response := &schemas.BifrostEmbeddingResponse{}
-			if err := sonic.Unmarshal(lpResult.ResponseBody, response); err != nil {
+			if err := schemas.Unmarshal(lpResult.ResponseBody, response); err != nil {
 				return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 			}
 			response.ExtraFields = schemas.BifrostResponseExtraFields{Latency: lpResult.Latency}
@@ -3129,10 +3127,10 @@ func HandleOpenAISpeechStreamRequest(
 			jsonData := string(data)
 
 			// Quick check for error field (allocation-free using sonic.GetFromString)
-			if errorNode, _ := sonic.GetFromString(jsonData, "error"); errorNode.Exists() {
+			if schemas.HasFieldFromString(jsonData, "error") {
 				// Only unmarshal when we know there's an error
 				var bifrostErr schemas.BifrostError
-				if err := sonic.UnmarshalString(jsonData, &bifrostErr); err == nil {
+				if err := schemas.UnmarshalString(jsonData, &bifrostErr); err == nil {
 					if bifrostErr.Error != nil && bifrostErr.Error.Message != "" {
 						applyStreamErrorStatus(&bifrostErr)
 						ctx.SetValue(schemas.BifrostContextKeyStreamEndIndicator, true)
@@ -3145,7 +3143,7 @@ func HandleOpenAISpeechStreamRequest(
 			// Parse into bifrost response. Timed as the "response-parse" stream phase.
 			var response schemas.BifrostSpeechStreamResponse
 			parseStart := time.Now()
-			umErr := sonic.UnmarshalString(jsonData, &response)
+			umErr := schemas.UnmarshalString(jsonData, &response)
 			schemas.AddStreamParse(ctx, time.Since(parseStart))
 			if umErr != nil {
 				logger.Warn("Failed to parse stream response: %v", umErr)
@@ -3273,7 +3271,7 @@ func HandleOpenAITranscriptionRequest(
 			response := &schemas.BifrostTranscriptionResponse{}
 			if request.Params != nil && schemas.IsDiarizedTranscriptionFormat(request.Params.ResponseFormat) {
 				var diarized openAIDiarizedTranscriptionResponse
-				if err := sonic.Unmarshal(lpResult.ResponseBody, &diarized); err != nil {
+				if err := schemas.Unmarshal(lpResult.ResponseBody, &diarized); err != nil {
 					return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 				}
 				response.Duration = diarized.Duration
@@ -3281,7 +3279,7 @@ func HandleOpenAITranscriptionRequest(
 				response.Text = diarized.Text
 				response.DiarizedSegments = diarized.Segments
 				response.Usage = diarized.Usage
-			} else if err := sonic.Unmarshal(lpResult.ResponseBody, response); err != nil {
+			} else if err := schemas.Unmarshal(lpResult.ResponseBody, response); err != nil {
 				return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 			}
 			response.ExtraFields = schemas.BifrostResponseExtraFields{Latency: lpResult.Latency}
@@ -3400,7 +3398,7 @@ func HandleOpenAITranscriptionRequest(
 		var diarized openAIDiarizedTranscriptionResponse
 		// Time the decode as the response-parse phase.
 		pt, ph := providerUtils.StartResponseParseSpan(ctx)
-		umErr := sonic.Unmarshal(copiedResponseBody, &diarized)
+		umErr := schemas.Unmarshal(copiedResponseBody, &diarized)
 		if pt != nil {
 			if umErr != nil {
 				pt.EndSpan(ph, schemas.SpanStatusError, "response parse failed")
@@ -3433,7 +3431,7 @@ func HandleOpenAITranscriptionRequest(
 		response.Usage = diarized.Usage
 
 		if sendBackRawResponse {
-			if err := sonic.Unmarshal(copiedResponseBody, &rawResponse); err != nil {
+			if err := schemas.Unmarshal(copiedResponseBody, &rawResponse); err != nil {
 				return nil, providerUtils.SetErrorLatency(providerUtils.NewBifrostOperationError(schemas.ErrProviderRawResponseUnmarshal, err), latency)
 			}
 		}
@@ -3442,7 +3440,7 @@ func HandleOpenAITranscriptionRequest(
 	} else {
 		// Time the decode as the response-parse phase.
 		pt, ph := providerUtils.StartResponseParseSpan(ctx)
-		umErr := sonic.Unmarshal(copiedResponseBody, response)
+		umErr := schemas.Unmarshal(copiedResponseBody, response)
 		if pt != nil {
 			if umErr != nil {
 				pt.EndSpan(ph, schemas.SpanStatusError, "response parse failed")
@@ -3468,7 +3466,7 @@ func HandleOpenAITranscriptionRequest(
 
 		// Parse raw response for RawResponse field
 		if sendBackRawResponse {
-			if err := sonic.Unmarshal(copiedResponseBody, &rawResponse); err != nil {
+			if err := schemas.Unmarshal(copiedResponseBody, &rawResponse); err != nil {
 				return nil, providerUtils.SetErrorLatency(providerUtils.NewBifrostOperationError(schemas.ErrProviderRawResponseUnmarshal, err), latency)
 			}
 		}
@@ -3727,10 +3725,10 @@ func HandleOpenAITranscriptionStreamRequest(
 				}
 			} else {
 				// Quick check for error field (allocation-free using sonic.GetFromString)
-				if errorNode, _ := sonic.GetFromString(jsonData, "error"); errorNode.Exists() {
+				if schemas.HasFieldFromString(jsonData, "error") {
 					// Only unmarshal when we know there's an error
 					var bifrostErrVal schemas.BifrostError
-					if err := sonic.UnmarshalString(jsonData, &bifrostErrVal); err == nil {
+					if err := schemas.UnmarshalString(jsonData, &bifrostErrVal); err == nil {
 						if bifrostErrVal.Error != nil && bifrostErrVal.Error.Message != "" {
 							applyStreamErrorStatus(&bifrostErrVal)
 							ctx.SetValue(schemas.BifrostContextKeyStreamEndIndicator, true)
@@ -3743,7 +3741,7 @@ func HandleOpenAITranscriptionStreamRequest(
 
 				// Parse into bifrost response. Timed as the "response-parse" stream phase.
 				parseStart := time.Now()
-				umErr := sonic.UnmarshalString(jsonData, response)
+				umErr := schemas.UnmarshalString(jsonData, response)
 				schemas.AddStreamParse(ctx, time.Since(parseStart))
 				if umErr != nil {
 					logger.Warn("Failed to parse stream response: %v", umErr)
@@ -3883,7 +3881,7 @@ func HandleOpenAIImageGenerationRequest(
 		}
 		if len(lpResult.ResponseBody) > 0 {
 			response := &schemas.BifrostImageGenerationResponse{}
-			if err := sonic.Unmarshal(lpResult.ResponseBody, response); err != nil {
+			if err := schemas.Unmarshal(lpResult.ResponseBody, response); err != nil {
 				return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 			}
 			response.ExtraFields = schemas.BifrostResponseExtraFields{Latency: lpResult.Latency}
@@ -4202,10 +4200,10 @@ func HandleOpenAIImageGenerationStreaming(
 			jsonData := string(data)
 
 			// Quick check for error field (allocation-free using sonic.GetFromString)
-			if errorNode, _ := sonic.GetFromString(jsonData, "error"); errorNode.Exists() {
+			if schemas.HasFieldFromString(jsonData, "error") {
 				// Only unmarshal when we know there's an error
 				var bifrostErr schemas.BifrostError
-				if err := sonic.UnmarshalString(jsonData, &bifrostErr); err == nil {
+				if err := schemas.UnmarshalString(jsonData, &bifrostErr); err == nil {
 					if bifrostErr.Error != nil && bifrostErr.Error.Message != "" {
 						applyStreamErrorStatus(&bifrostErr)
 						ctx.SetValue(schemas.BifrostContextKeyStreamEndIndicator, true)
@@ -4219,7 +4217,7 @@ func HandleOpenAIImageGenerationStreaming(
 			// Timed as the "response-parse" stream phase (per-event JSON decode).
 			var response OpenAIImageStreamResponse
 			parseStart := time.Now()
-			umErr := sonic.UnmarshalString(jsonData, &response)
+			umErr := schemas.UnmarshalString(jsonData, &response)
 			schemas.AddStreamParse(ctx, time.Since(parseStart))
 			if umErr != nil {
 				logger.Warn("Failed to parse stream response: %v", umErr)
@@ -5367,7 +5365,7 @@ func HandleOpenAICompactionRequest(
 		}
 		if len(lpResult.ResponseBody) > 0 {
 			response := &schemas.BifrostCompactionResponse{}
-			if err := sonic.Unmarshal(lpResult.ResponseBody, response); err != nil {
+			if err := schemas.Unmarshal(lpResult.ResponseBody, response); err != nil {
 				return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 			}
 			response.ExtraFields = schemas.BifrostResponseExtraFields{Latency: lpResult.Latency}
@@ -5479,7 +5477,7 @@ func HandleOpenAICountTokensRequest(
 		}
 		if len(lpResult.ResponseBody) > 0 {
 			response := &schemas.BifrostCountTokensResponse{}
-			if err := sonic.Unmarshal(lpResult.ResponseBody, response); err != nil {
+			if err := schemas.Unmarshal(lpResult.ResponseBody, response); err != nil {
 				return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 			}
 			response.ExtraFields = schemas.BifrostResponseExtraFields{Latency: lpResult.Latency}
@@ -5602,7 +5600,7 @@ func HandleOpenAIImageEditRequest(
 		}
 		if len(lpResult.ResponseBody) > 0 {
 			response := &schemas.BifrostImageGenerationResponse{}
-			if err := sonic.Unmarshal(lpResult.ResponseBody, response); err != nil {
+			if err := schemas.Unmarshal(lpResult.ResponseBody, response); err != nil {
 				return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 			}
 			response.ExtraFields = schemas.BifrostResponseExtraFields{Latency: lpResult.Latency}
@@ -5939,10 +5937,10 @@ func HandleOpenAIImageEditStreamRequest(
 			jsonData := string(data)
 
 			// Quick check for error field (allocation-free using sonic.GetFromString)
-			if errorNode, _ := sonic.GetFromString(jsonData, "error"); errorNode.Exists() {
+			if schemas.HasFieldFromString(jsonData, "error") {
 				// Only unmarshal when we know there's an error
 				var bifrostErr schemas.BifrostError
-				if err := sonic.UnmarshalString(jsonData, &bifrostErr); err == nil {
+				if err := schemas.UnmarshalString(jsonData, &bifrostErr); err == nil {
 					if bifrostErr.Error != nil && bifrostErr.Error.Message != "" {
 						applyStreamErrorStatus(&bifrostErr)
 						ctx.SetValue(schemas.BifrostContextKeyStreamEndIndicator, true)
@@ -5956,7 +5954,7 @@ func HandleOpenAIImageEditStreamRequest(
 			// Timed as the "response-parse" stream phase (per-event JSON decode).
 			var response OpenAIImageStreamResponse
 			parseStart := time.Now()
-			umErr := sonic.UnmarshalString(jsonData, &response)
+			umErr := schemas.UnmarshalString(jsonData, &response)
 			schemas.AddStreamParse(ctx, time.Since(parseStart))
 			if umErr != nil {
 				logger.Warn("Failed to parse stream response: %v", umErr)
@@ -6181,7 +6179,7 @@ func HandleOpenAIImageVariationRequest(
 		}
 		if len(lpResult.ResponseBody) > 0 {
 			response := &schemas.BifrostImageGenerationResponse{}
-			if err := sonic.Unmarshal(lpResult.ResponseBody, response); err != nil {
+			if err := schemas.Unmarshal(lpResult.ResponseBody, response); err != nil {
 				return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 			}
 			response.ExtraFields = schemas.BifrostResponseExtraFields{Latency: lpResult.Latency}
@@ -7437,7 +7435,7 @@ func (provider *OpenAIProvider) BatchResults(ctx *schemas.BifrostContext, keys [
 
 		parseResult := providerUtils.ParseJSONL(body, func(line []byte) error {
 			var resultItem schemas.BatchResultItem
-			if err := sonic.Unmarshal(line, &resultItem); err != nil {
+			if err := schemas.Unmarshal(line, &resultItem); err != nil {
 				provider.logger.Warn("failed to parse batch result line: %v", err)
 				return err
 			}

@@ -5,6 +5,7 @@ package schemas
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 )
 
 // Marshal encodes v to JSON bytes using the standard library.
@@ -21,9 +22,65 @@ func MarshalString(v interface{}) (string, error) {
 	return string(data), nil
 }
 
+// MarshalIndent encodes v to indented JSON bytes using the standard library.
+func MarshalIndent(v interface{}, prefix, indent string) ([]byte, error) {
+	return json.MarshalIndent(v, prefix, indent)
+}
+
 // Unmarshal decodes JSON data into v using the standard library.
 func Unmarshal(data []byte, v interface{}) error {
 	return json.Unmarshal(data, v)
+}
+
+// UnmarshalString decodes a JSON string into v using the standard library.
+func UnmarshalString(s string, v interface{}) error {
+	return json.Unmarshal([]byte(s), v)
+}
+
+// UnmarshalUseNumber decodes JSON data into v with numbers as json.Number.
+func UnmarshalUseNumber(data []byte, v interface{}) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	if err := dec.Decode(v); err != nil {
+		return err
+	}
+	var trailing struct{}
+	if err := dec.Decode(&trailing); err != io.EOF {
+		if err == nil {
+			return &json.SyntaxError{Offset: dec.InputOffset()}
+		}
+		return err
+	}
+	return nil
+}
+
+// Valid reports whether data is a valid JSON encoding.
+func Valid(data []byte) bool {
+	return json.Valid(data)
+}
+
+// HasField reports whether data is a JSON object containing the top-level key.
+func HasField(data []byte, key string) bool {
+	_, ok, _ := GetRawField(data, key)
+	return ok
+}
+
+// HasFieldFromString reports whether s is a JSON object containing the top-level key.
+func HasFieldFromString(s, key string) bool {
+	return HasField([]byte(s), key)
+}
+
+// GetRawField extracts the raw JSON bytes of a top-level object field.
+func GetRawField(data []byte, key string) ([]byte, bool, error) {
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(data, &obj); err != nil {
+		return nil, false, err
+	}
+	raw, ok := obj[key]
+	if !ok {
+		return nil, false, nil
+	}
+	return raw, true, nil
 }
 
 // Compact removes insignificant whitespace from JSON-encoded src
@@ -38,6 +95,42 @@ func Compact(dst *bytes.Buffer, src []byte) error {
 func MarshalSorted(v interface{}) ([]byte, error) {
 	normalized := normalizeForSortedMarshal(v)
 	return json.Marshal(normalized)
+}
+
+// MarshalSortedIndent encodes v to indented JSON with map keys sorted alphabetically.
+func MarshalSortedIndent(v interface{}, prefix, indent string) ([]byte, error) {
+	normalized := normalizeForSortedMarshal(v)
+	return json.MarshalIndent(normalized, prefix, indent)
+}
+
+// MarshalSortedNoEscapeHTML encodes v to JSON with map keys sorted alphabetically
+// and without escaping HTML characters (<, >, &).
+func MarshalSortedNoEscapeHTML(v interface{}) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	out := buf.Bytes()
+	if len(out) > 0 && out[len(out)-1] == '\n' {
+		out = out[:len(out)-1]
+	}
+	return out, nil
+}
+
+// MarshalSortedIndentNoEscapeHTML encodes v to indented JSON with map keys sorted
+// alphabetically and without escaping HTML characters (<, >, &).
+func MarshalSortedIndentNoEscapeHTML(v interface{}, prefix, indent string) ([]byte, error) {
+	compact, err := MarshalSortedNoEscapeHTML(v)
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	if err := json.Indent(&buf, compact, prefix, indent); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }
 
 // MarshalDeeplySorted encodes v to JSON with all map keys sorted alphabetically,

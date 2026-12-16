@@ -8,7 +8,6 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/schemas"
 )
 
@@ -142,18 +141,18 @@ func MarshalPluginConfig[T any](source any) (*T, error) {
 	config := new(T)
 	// If its a map[string]any, then we will JSON parse and confirm
 	if configMap, ok := source.(map[string]any); ok {
-		configString, err := sonic.Marshal(configMap)
+		configString, err := schemas.Marshal(configMap)
 		if err != nil {
 			return nil, err
 		}
-		if err := sonic.Unmarshal([]byte(configString), config); err != nil {
+		if err := schemas.Unmarshal([]byte(configString), config); err != nil {
 			return nil, err
 		}
 		return config, nil
 	}
 	// If its a string, then we will JSON parse and confirm
 	if configStr, ok := source.(string); ok {
-		if err := sonic.Unmarshal([]byte(configStr), config); err != nil {
+		if err := schemas.Unmarshal([]byte(configStr), config); err != nil {
 			return nil, err
 		}
 		return config, nil

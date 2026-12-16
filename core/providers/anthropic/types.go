@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/tidwall/gjson"
@@ -558,13 +557,13 @@ func (c *AnthropicContainer) UnmarshalJSON(data []byte) error {
 		return nil
 	}
 	var s string
-	if err := sonic.Unmarshal(data, &s); err == nil {
+	if err := schemas.Unmarshal(data, &s); err == nil {
 		c.ContainerStr = &s
 		c.ContainerObject = nil
 		return nil
 	}
 	var obj AnthropicContainerObject
-	if err := sonic.Unmarshal(data, &obj); err == nil {
+	if err := schemas.Unmarshal(data, &obj); err == nil {
 		c.ContainerStr = nil
 		c.ContainerObject = &obj
 		return nil
@@ -656,10 +655,10 @@ func (e *AnthropicFallbackEntry) UnmarshalJSON(data []byte) error {
 	}
 	switch trimmed[0] {
 	case '"':
-		return sonic.Unmarshal(trimmed, &e.BifrostModel)
+		return schemas.Unmarshal(trimmed, &e.BifrostModel)
 	case '{':
 		var native AnthropicNativeFallback
-		if err := sonic.Unmarshal(trimmed, &native); err != nil {
+		if err := schemas.Unmarshal(trimmed, &native); err != nil {
 			return err
 		}
 		e.Native = &native
@@ -672,9 +671,9 @@ func (e *AnthropicFallbackEntry) UnmarshalJSON(data []byte) error {
 // MarshalJSON re-emits whichever form is set.
 func (e AnthropicFallbackEntry) MarshalJSON() ([]byte, error) {
 	if e.Native != nil {
-		return sonic.Marshal(e.Native)
+		return schemas.Marshal(e.Native)
 	}
-	return sonic.Marshal(e.BifrostModel)
+	return schemas.Marshal(e.BifrostModel)
 }
 
 // AnthropicFallbacks models the overloaded request-level "fallbacks" field, which is
@@ -695,17 +694,17 @@ func (f *AnthropicFallbacks) UnmarshalJSON(data []byte) error {
 		return nil
 	}
 	if trimmed[0] == '"' {
-		return sonic.Unmarshal(trimmed, &f.Preset)
+		return schemas.Unmarshal(trimmed, &f.Preset)
 	}
-	return sonic.Unmarshal(trimmed, &f.Entries)
+	return schemas.Unmarshal(trimmed, &f.Entries)
 }
 
 // MarshalJSON re-emits whichever form is set (preset wins if both are somehow set).
 func (f AnthropicFallbacks) MarshalJSON() ([]byte, error) {
 	if f.Preset != "" {
-		return sonic.Marshal(f.Preset)
+		return schemas.Marshal(f.Preset)
 	}
-	return sonic.Marshal(f.Entries)
+	return schemas.Marshal(f.Entries)
 }
 
 // bifrostFallbackModels returns the Bifrost cross-provider fallback "provider/model" strings.
@@ -816,14 +815,14 @@ func (tv CompactManagementEditTypeAndValue) MarshalJSON() ([]byte, error) {
 func (tv *CompactManagementEditTypeAndValue) UnmarshalJSON(data []byte) error {
 	// First, try to unmarshal as a direct string
 	var typeAndValueString string
-	if err := sonic.Unmarshal(data, &typeAndValueString); err == nil {
+	if err := schemas.Unmarshal(data, &typeAndValueString); err == nil {
 		tv.TypeAndValueString = &typeAndValueString
 		return nil
 	}
 
 	// Try to unmarshal as an object
 	var objectContent CompactManagementEditTypeAndValueObject
-	if err := sonic.Unmarshal(data, &objectContent); err == nil {
+	if err := schemas.Unmarshal(data, &objectContent); err == nil {
 		tv.TypeAndValueObject = &objectContent
 		return nil
 	}
@@ -868,14 +867,14 @@ func (ct ClearToolInputs) MarshalJSON() ([]byte, error) {
 func (ct *ClearToolInputs) UnmarshalJSON(data []byte) error {
 	// First, try to unmarshal as a boolean
 	var clearToolInputsBoolean bool
-	if err := sonic.Unmarshal(data, &clearToolInputsBoolean); err == nil {
+	if err := schemas.Unmarshal(data, &clearToolInputsBoolean); err == nil {
 		ct.ClearToolInputsBoolean = &clearToolInputsBoolean
 		return nil
 	}
 
 	// Try to unmarshal as a direct array of strings
 	var arrayContent []string
-	if err := sonic.Unmarshal(data, &arrayContent); err == nil {
+	if err := schemas.Unmarshal(data, &arrayContent); err == nil {
 		ct.ClearToolInputsArray = arrayContent
 		return nil
 	}
@@ -951,7 +950,7 @@ func (edit *ContextManagementEdit) UnmarshalJSON(data []byte) error {
 	var typeStruct struct {
 		Type ContextManagementEditType `json:"type"`
 	}
-	if err := sonic.Unmarshal(data, &typeStruct); err != nil {
+	if err := schemas.Unmarshal(data, &typeStruct); err != nil {
 		return fmt.Errorf("failed to peek at type field: %w", err)
 	}
 
@@ -962,7 +961,7 @@ func (edit *ContextManagementEdit) UnmarshalJSON(data []byte) error {
 	switch typeStruct.Type {
 	case ContextManagementEditTypeCompact:
 		var config CompactManagementEditConfig
-		if err := sonic.Unmarshal(data, &config); err != nil {
+		if err := schemas.Unmarshal(data, &config); err != nil {
 			return fmt.Errorf("failed to unmarshal compact management edit config: %w", err)
 		}
 		edit.CompactManagementEditConfig = &config
@@ -970,7 +969,7 @@ func (edit *ContextManagementEdit) UnmarshalJSON(data []byte) error {
 
 	case ContextManagementEditTypeClearThinking:
 		var clearThinking CompactManagementEditClearThinking
-		if err := sonic.Unmarshal(data, &clearThinking); err != nil {
+		if err := schemas.Unmarshal(data, &clearThinking); err != nil {
 			return fmt.Errorf("failed to unmarshal compact management edit clear thinking: %w", err)
 		}
 		edit.CompactManagementEditClearThinking = &clearThinking
@@ -978,7 +977,7 @@ func (edit *ContextManagementEdit) UnmarshalJSON(data []byte) error {
 
 	case ContextManagementEditTypeClearToolUses:
 		var clearToolUses CompactManagementEditClearToolUses
-		if err := sonic.Unmarshal(data, &clearToolUses); err != nil {
+		if err := schemas.Unmarshal(data, &clearToolUses); err != nil {
 			return fmt.Errorf("failed to unmarshal compact management edit clear tool uses: %w", err)
 		}
 		edit.CompactManagementEditClearToolUses = &clearToolUses
@@ -1042,7 +1041,7 @@ func (req *AnthropicMessageRequest) UnmarshalJSON(data []byte) error {
 		Alias: (*Alias)(req),
 	}
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, aux); err != nil {
 		return err
 	}
 
@@ -1251,14 +1250,14 @@ func (mc AnthropicContent) MarshalJSON() ([]byte, error) {
 func (mc *AnthropicContent) UnmarshalJSON(data []byte) error {
 	// First, try to unmarshal as a direct string
 	var stringContent string
-	if err := sonic.Unmarshal(data, &stringContent); err == nil {
+	if err := schemas.Unmarshal(data, &stringContent); err == nil {
 		mc.ContentStr = &stringContent
 		return nil
 	}
 
 	// Try to unmarshal as a direct array of ContentBlock
 	var arrayContent []AnthropicContentBlock
-	if err := sonic.Unmarshal(data, &arrayContent); err == nil {
+	if err := schemas.Unmarshal(data, &arrayContent); err == nil {
 		mc.ContentBlocks = arrayContent
 		return nil
 	}
@@ -1266,7 +1265,7 @@ func (mc *AnthropicContent) UnmarshalJSON(data []byte) error {
 	// Try to unmarshal as a single ContentBlock object (e.g., web_search_tool_result_error)
 	// If successful, wrap it in an array
 	var singleBlock AnthropicContentBlock
-	if err := sonic.Unmarshal(data, &singleBlock); err == nil && singleBlock.Type != "" {
+	if err := schemas.Unmarshal(data, &singleBlock); err == nil && singleBlock.Type != "" {
 		mc.ContentBlocks = []AnthropicContentBlock{singleBlock}
 		return nil
 	}
@@ -1587,13 +1586,13 @@ func (s *AnthropicBlockSource) UnmarshalJSON(data []byte) error {
 		return nil
 	}
 	var str string
-	if err := sonic.Unmarshal(data, &str); err == nil {
+	if err := schemas.Unmarshal(data, &str); err == nil {
 		s.SourceStr = &str
 		s.SourceObj = nil
 		return nil
 	}
 	var obj AnthropicSource
-	if err := sonic.Unmarshal(data, &obj); err == nil {
+	if err := schemas.Unmarshal(data, &obj); err == nil {
 		s.SourceStr = nil
 		s.SourceObj = &obj
 		return nil
@@ -1678,7 +1677,7 @@ func (ac *AnthropicCitations) MarshalJSON() ([]byte, error) {
 func (ac *AnthropicCitations) UnmarshalJSON(data []byte) error {
 	// Try to unmarshal as array of citations
 	var textCitations []AnthropicTextCitation
-	if err := sonic.Unmarshal(data, &textCitations); err == nil {
+	if err := schemas.Unmarshal(data, &textCitations); err == nil {
 		ac.Config = nil
 		ac.TextCitations = textCitations
 		return nil
@@ -1686,7 +1685,7 @@ func (ac *AnthropicCitations) UnmarshalJSON(data []byte) error {
 
 	// Try to unmarshal as config object first
 	var config schemas.Citations
-	if err := sonic.Unmarshal(data, &config); err == nil {
+	if err := schemas.Unmarshal(data, &config); err == nil {
 		ac.TextCitations = nil
 		ac.Config = &config
 		return nil
@@ -1919,9 +1918,9 @@ func (t *AnthropicTool) UnmarshalJSON(data []byte) error {
 	var peek struct {
 		Type string `json:"type"`
 	}
-	if err := sonic.Unmarshal(data, &peek); err == nil && peek.Type == "mcp_toolset" {
+	if err := schemas.Unmarshal(data, &peek); err == nil && peek.Type == "mcp_toolset" {
 		var toolset AnthropicMCPToolsetTool
-		if err := sonic.Unmarshal(data, &toolset); err != nil {
+		if err := schemas.Unmarshal(data, &toolset); err != nil {
 			return err
 		}
 		t.MCPToolset = &toolset
@@ -1929,7 +1928,7 @@ func (t *AnthropicTool) UnmarshalJSON(data []byte) error {
 	}
 	// Default unmarshaling for all other tool types
 	type Alias AnthropicTool
-	if err := sonic.Unmarshal(data, (*Alias)(t)); err != nil {
+	if err := schemas.Unmarshal(data, (*Alias)(t)); err != nil {
 		return err
 	}
 	// The embedded variant structs share these JSON tags, so the decoder drops
@@ -1939,7 +1938,7 @@ func (t *AnthropicTool) UnmarshalJSON(data []byte) error {
 		AllowedDomains []string `json:"allowed_domains"`
 		BlockedDomains []string `json:"blocked_domains"`
 	}
-	if err := sonic.Unmarshal(data, &shared); err != nil {
+	if err := schemas.Unmarshal(data, &shared); err != nil {
 		return err
 	}
 	t.applySharedServerToolFields(shared.MaxUses, shared.AllowedDomains, shared.BlockedDomains)

@@ -15,7 +15,6 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/tidwall/gjson"
@@ -944,7 +943,7 @@ func convertSchemaToMap(schema *Schema) *schemas.OrderedMap {
 	}
 
 	var properties map[string]interface{}
-	if err := sonic.Unmarshal(data, &properties); err != nil {
+	if err := schemas.Unmarshal(data, &properties); err != nil {
 		return schemas.NewOrderedMap()
 	}
 
@@ -3071,7 +3070,7 @@ func buildOpenAIResponseFormat(responseJsonSchema interface{}, responseSchema *S
 		}
 
 		var rawMap map[string]interface{}
-		if err := sonic.Unmarshal(data, &rawMap); err != nil {
+		if err := schemas.Unmarshal(data, &rawMap); err != nil {
 			// If unmarshaling fails, fall back to json_object mode
 			return &schemas.ResponsesTextConfig{
 				Format: &schemas.ResponsesTextConfigFormat{
@@ -3386,10 +3385,10 @@ func extractFunctionResponseOutput(funcResp *FunctionResponse) string {
 	}
 
 	var respMap map[string]json.RawMessage
-	if err := sonic.Unmarshal(funcResp.Response, &respMap); err == nil && len(respMap) == 1 {
+	if err := schemas.Unmarshal(funcResp.Response, &respMap); err == nil && len(respMap) == 1 {
 		if outputVal, ok := respMap["output"]; ok {
 			var outputStr string
-			if err := sonic.Unmarshal(outputVal, &outputStr); err == nil {
+			if err := schemas.Unmarshal(outputVal, &outputStr); err == nil {
 				return outputStr
 			}
 			return string(outputVal)

@@ -15,7 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	"github.com/google/uuid"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -263,7 +262,7 @@ func (h *WebhookHandler) createWebhookEndpoint(ctx *fasthttp.RequestCtx) {
 		return
 	}
 	var req webhookEndpointRequest
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 		return
 	}
@@ -312,7 +311,7 @@ func (h *WebhookHandler) updateWebhookEndpoint(ctx *fasthttp.RequestCtx) {
 		return
 	}
 	var req webhookEndpointRequest
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 		return
 	}
@@ -483,7 +482,7 @@ func (h *WebhookHandler) testWebhookEndpoint(ctx *fasthttp.RequestCtx) {
 		var req struct {
 			Event configstoreTables.WebhookEvent `json:"event"`
 		}
-		if err := sonic.Unmarshal(body, &req); err != nil {
+		if err := schemas.Unmarshal(body, &req); err != nil {
 			SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 			return
 		}

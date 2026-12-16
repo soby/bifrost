@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/providers/gemini"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -179,7 +178,7 @@ func (g *GenericRouter) sendStreamError(ctx *fasthttp.RequestCtx, bifrostCtx *sc
 	// double-escaped by JSON marshaling).
 	errorResponse := config.ErrorConverter(bifrostCtx, bifrostErr)
 
-	errorJSON, err := sonic.Marshal(errorResponse)
+	errorJSON, err := schemas.Marshal(errorResponse)
 	if err != nil {
 		g.logger.Error("failed to marshal error response", "err", err, "path", extractExactPath(ctx))
 		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
@@ -213,7 +212,7 @@ func (g *GenericRouter) sendError(ctx *fasthttp.RequestCtx, bifrostCtx *schemas.
 
 	// Marshal the error for response and log the error for diagnostics
 	responseObj := errorConverter(bifrostCtx, bifrostErr)
-	errorBody, err := sonic.Marshal(responseObj)
+	errorBody, err := schemas.Marshal(responseObj)
 	if err != nil {
 		// Log the marshal failure and return a plain text error
 		g.logger.Error("failed to marshal error response", "err", err, "path", extractExactPath(ctx))
@@ -237,7 +236,7 @@ func (g *GenericRouter) sendSuccess(ctx *fasthttp.RequestCtx, bifrostCtx *schema
 		}
 	}
 
-	responseBody, err := sonic.Marshal(response)
+	responseBody, err := schemas.Marshal(response)
 	if err != nil {
 		g.sendError(ctx, bifrostCtx, errorConverter, newBifrostError(err, "failed to encode response"))
 		return
@@ -497,7 +496,7 @@ func isChatGPTBearer(authHeader string) bool {
 	var claims struct {
 		Issuer string `json:"iss"`
 	}
-	return sonic.Unmarshal(payload, &claims) == nil && claims.Issuer == chatGPTTokenIssuer
+	return schemas.Unmarshal(payload, &claims) == nil && claims.Issuer == chatGPTTokenIssuer
 }
 
 // resolveLargePayloadMetadata returns metadata from the sync context key,
@@ -587,6 +586,6 @@ func getPassthroughProvider(ctx *fasthttp.RequestCtx, store lib.HandlerStore, de
 func RegisterKVDecoders(store *kvstore.Store) {
 	store.RegisterDecoder("genai_upload_session:", func(data []byte) (any, error) {
 		var v gemini.GeminiResumableUploadSession
-		return &v, sonic.Unmarshal(data, &v)
+		return &v, schemas.Unmarshal(data, &v)
 	})
 }

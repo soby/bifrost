@@ -3,7 +3,6 @@ package ollama
 import (
 	"maps"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/providers/openai"
 	"github.com/maximhq/bifrost/core/providers/typesafe"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
@@ -133,11 +132,11 @@ func liftOllamaDecisionParams(extraParams map[string]interface{}) (map[string]in
 
 // decodeOllamaExtraParam decodes one extra param, decoded or raw JSON, into target.
 func decodeOllamaExtraParam(value interface{}, target interface{}) error {
-	data, err := sonic.Marshal(value)
+	data, err := schemas.Marshal(value)
 	if err != nil {
 		return err
 	}
-	return sonic.Unmarshal(data, target)
+	return schemas.Unmarshal(data, target)
 }
 
 // parseOllamaDecisionError builds the error from an Ollama error reply. Ollama

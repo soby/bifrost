@@ -13,8 +13,6 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/bytedance/sonic"
-
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	schemas "github.com/maximhq/bifrost/core/schemas"
 
@@ -657,7 +655,7 @@ func (provider *CohereProvider) ChatCompletionStream(ctx *schemas.BifrostContext
 			// Parse the unified streaming event. Per-event decode -> "response-parse" (Serialization) stream phase.
 			var event CohereStreamEvent
 			parseStart := time.Now()
-			umErr := sonic.Unmarshal(data, &event)
+			umErr := schemas.Unmarshal(data, &event)
 			schemas.AddStreamParse(ctx, time.Since(parseStart))
 			if umErr != nil {
 				provider.logger.Warn("Failed to parse stream event: %v", umErr)
@@ -956,7 +954,7 @@ func (provider *CohereProvider) ResponsesStream(ctx *schemas.BifrostContext, pos
 			// Parse the unified streaming event. Per-event decode -> "response-parse" (Serialization) stream phase.
 			var event CohereStreamEvent
 			parseStart := time.Now()
-			umErr := sonic.Unmarshal(data, &event)
+			umErr := schemas.Unmarshal(data, &event)
 			schemas.AddStreamParse(ctx, time.Since(parseStart))
 			if umErr != nil {
 				provider.logger.Warn("Failed to parse stream event: %v", umErr)

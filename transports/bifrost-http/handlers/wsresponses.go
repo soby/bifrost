@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	ws "github.com/fasthttp/websocket"
 	bifrost "github.com/maximhq/bifrost/core"
@@ -168,7 +167,7 @@ func (h *WSResponsesHandler) eventLoop(conn *ws.Conn, session *bfws.Session, set
 		var envelope struct {
 			Type string `json:"type"`
 		}
-		if err := sonic.Unmarshal(message, &envelope); err != nil {
+		if err := schemas.Unmarshal(message, &envelope); err != nil {
 			writeWSError(session, 400, "invalid_request_error", "failed to parse event JSON")
 			continue
 		}
@@ -190,7 +189,7 @@ func (h *WSResponsesHandler) eventLoop(conn *ws.Conn, session *bfws.Session, set
 func (h *WSResponsesHandler) handleResponseCreate(session *bfws.Session, setupHeaders *sessionHeaders, message []byte) {
 	var event schemas.WebSocketResponsesEvent
 
-	if err := sonic.Unmarshal(message, &event); err != nil {
+	if err := schemas.Unmarshal(message, &event); err != nil {
 		writeWSError(session, 400, "invalid_request_error", "failed to parse response.create event")
 		return
 	}
@@ -617,7 +616,7 @@ func newBifrostError(statusCode int, errType, message string) *schemas.BifrostEr
 // writeWSShortCircuitResponse writes a short-circuited plugin response as WS events.
 func writeWSShortCircuitResponse(session *bfws.Session, resp *schemas.BifrostResponse) {
 	if resp.ResponsesResponse != nil {
-		data, err := sonic.Marshal(resp.ResponsesResponse)
+		data, err := schemas.Marshal(resp.ResponsesResponse)
 		if err != nil {
 			return
 		}
@@ -628,7 +627,7 @@ func writeWSShortCircuitResponse(session *bfws.Session, resp *schemas.BifrostRes
 			session.SetLastResponseID(*resp.ResponsesResponse.ID)
 		}
 	} else if resp.ResponsesStreamResponse != nil {
-		data, err := sonic.Marshal(resp.ResponsesStreamResponse)
+		data, err := schemas.Marshal(resp.ResponsesStreamResponse)
 		if err != nil {
 			return
 		}
@@ -641,7 +640,7 @@ func writeWSShortCircuitResponse(session *bfws.Session, resp *schemas.BifrostRes
 // Returns nil if the data cannot be parsed (non-fatal, the raw bytes are still relayed).
 func parseUpstreamWSEvent(data []byte, provider schemas.ModelProvider, model string) *schemas.BifrostResponsesStreamResponse {
 	var streamResp schemas.BifrostResponsesStreamResponse
-	if err := sonic.Unmarshal(data, &streamResp); err != nil {
+	if err := schemas.Unmarshal(data, &streamResp); err != nil {
 		// shell_call_output_content.delta sends `delta` as an object, which the string
 		// field rejects; the event is relayed either way, this keeps it in the logs.
 		streamResp = schemas.BifrostResponsesStreamResponse{}
@@ -746,7 +745,7 @@ func (h *WSResponsesHandler) trackResponseID(session *bfws.Session, data []byte)
 			ID string `json:"id"`
 		} `json:"response"`
 	}
-	if err := sonic.Unmarshal(data, &envelope); err == nil && envelope.Response.ID != "" {
+	if err := schemas.Unmarshal(data, &envelope); err == nil && envelope.Response.ID != "" {
 		session.SetLastResponseID(envelope.Response.ID)
 	}
 }
@@ -761,10 +760,10 @@ func (h *WSResponsesHandler) convertEventToRequest(event *schemas.WebSocketRespo
 	var input []schemas.ResponsesMessage
 	if event.Input != nil {
 		// Try parsing as array first
-		if err := sonic.Unmarshal(event.Input, &input); err != nil {
+		if err := schemas.Unmarshal(event.Input, &input); err != nil {
 			// Try as string
 			var inputStr string
-			if strErr := sonic.Unmarshal(event.Input, &inputStr); strErr != nil {
+			if strErr := schemas.Unmarshal(event.Input, &inputStr); strErr != nil {
 				return nil, errInputRequired
 			}
 			input = []schemas.ResponsesMessage{
@@ -800,31 +799,31 @@ func (h *WSResponsesHandler) convertEventToRequest(event *schemas.WebSocketRespo
 	}
 	if event.Tools != nil {
 		var tools []schemas.ResponsesTool
-		if err := sonic.Unmarshal(event.Tools, &tools); err == nil {
+		if err := schemas.Unmarshal(event.Tools, &tools); err == nil {
 			params.Tools = tools
 		}
 	}
 	if event.ToolChoice != nil {
 		var tc schemas.ResponsesToolChoice
-		if err := sonic.Unmarshal(event.ToolChoice, &tc); err == nil {
+		if err := schemas.Unmarshal(event.ToolChoice, &tc); err == nil {
 			params.ToolChoice = &tc
 		}
 	}
 	if event.Reasoning != nil {
 		var reasoning schemas.ResponsesParametersReasoning
-		if err := sonic.Unmarshal(event.Reasoning, &reasoning); err == nil {
+		if err := schemas.Unmarshal(event.Reasoning, &reasoning); err == nil {
 			params.Reasoning = &reasoning
 		}
 	}
 	if event.Text != nil {
 		var text schemas.ResponsesTextConfig
-		if err := sonic.Unmarshal(event.Text, &text); err == nil {
+		if err := schemas.Unmarshal(event.Text, &text); err == nil {
 			params.Text = &text
 		}
 	}
 	if event.Metadata != nil {
 		var metadata map[string]any
-		if err := sonic.Unmarshal(event.Metadata, &metadata); err == nil {
+		if err := schemas.Unmarshal(event.Metadata, &metadata); err == nil {
 			params.Metadata = &metadata
 		}
 	}
@@ -1009,7 +1008,7 @@ func (h *WSResponsesHandler) executeHTTPBridge(
 			continue
 		}
 
-		chunkJSON, err := sonic.Marshal(chunk)
+		chunkJSON, err := schemas.Marshal(chunk)
 		if err != nil {
 			logger.Warn("failed to marshal stream chunk: %v", err)
 			continue
@@ -1047,7 +1046,7 @@ func writeWSError(w wsWriter, status int, code, message string) {
 			Message: message,
 		},
 	}
-	data, err := sonic.Marshal(event)
+	data, err := schemas.Marshal(event)
 	if err != nil {
 		return
 	}
@@ -1103,25 +1102,25 @@ var wsResponsesKnownFields = map[string]bool{
 // order-insensitive, and this path only preserves semantics, not byte order.
 func rewriteUpstreamEvent(rawEvent []byte, nativeModel string, store *bool) ([]byte, error) {
 	var m map[string]json.RawMessage
-	if err := sonic.Unmarshal(rawEvent, &m); err != nil {
+	if err := schemas.Unmarshal(rawEvent, &m); err != nil {
 		return nil, err
 	}
 
-	modelBytes, err := sonic.Marshal(nativeModel)
+	modelBytes, err := schemas.Marshal(nativeModel)
 	if err != nil {
 		return nil, err
 	}
 	m["model"] = json.RawMessage(modelBytes)
 
 	if store != nil {
-		storeBytes, err := sonic.Marshal(*store)
+		storeBytes, err := schemas.Marshal(*store)
 		if err != nil {
 			return nil, err
 		}
 		m["store"] = json.RawMessage(storeBytes)
 	}
 
-	return sonic.Marshal(m)
+	return schemas.Marshal(m)
 }
 
 // completeTrace flushes the trace so the log entry is persisted to the log store.

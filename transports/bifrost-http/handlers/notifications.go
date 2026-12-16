@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	"github.com/google/uuid"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -163,7 +162,7 @@ func (s *NotificationService) create(ctx *fasthttp.RequestCtx) {
 		return
 	}
 	var input schemas.NotificationInput
-	if err := sonic.Unmarshal(ctx.PostBody(), &input); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &input); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 		return
 	}

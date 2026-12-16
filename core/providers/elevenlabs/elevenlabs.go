@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	schemas "github.com/maximhq/bifrost/core/schemas"
 	"github.com/valyala/fasthttp"
@@ -283,7 +282,7 @@ func (provider *ElevenlabsProvider) Speech(ctx *schemas.BifrostContext, key sche
 	if withTimestampsRequest {
 		var timestampResponse ElevenlabsSpeechWithTimestampsResponse
 		pt, ph := providerUtils.StartResponseParseSpan(ctx)
-		umErr := sonic.Unmarshal(body, &timestampResponse)
+		umErr := schemas.Unmarshal(body, &timestampResponse)
 		if pt != nil {
 			if umErr != nil {
 				pt.EndSpan(ph, schemas.SpanStatusError, "response parse failed")
@@ -645,7 +644,7 @@ func (provider *ElevenlabsProvider) Transcription(ctx *schemas.BifrostContext, k
 
 	if providerUtils.ShouldSendBackRawResponse(ctx, provider.sendBackRawResponse) {
 		var rawResponse interface{}
-		if err := sonic.Unmarshal(responseBody, &rawResponse); err != nil {
+		if err := schemas.Unmarshal(responseBody, &rawResponse); err != nil {
 			rawResponse = string(responseBody)
 		}
 		response.ExtraFields.RawResponse = rawResponse

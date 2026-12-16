@@ -15,7 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/providers/utils/tokencache"
 	schemas "github.com/maximhq/bifrost/core/schemas"
@@ -248,7 +247,7 @@ func exchangeWorkloadIdentityToken(ctx context.Context, hc *http.Client, tokenUR
 		return &next, nil
 	}
 
-	body, err := sonic.Marshal(workloadIdentityExchangeRequest{
+	body, err := schemas.Marshal(workloadIdentityExchangeRequest{
 		GrantType:        workloadIdentityGrantType,
 		Assertion:        assertion,
 		FederationRuleID: strings.TrimSpace(cfg.FederationRuleID.GetValue()),
@@ -289,7 +288,7 @@ func exchangeWorkloadIdentityToken(ctx context.Context, hc *http.Client, tokenUR
 	}
 
 	var parsed workloadIdentityExchangeResponse
-	_ = sonic.Unmarshal(respBody, &parsed)
+	_ = schemas.Unmarshal(respBody, &parsed)
 	if resp.StatusCode != http.StatusOK {
 		bErr := workloadIdentityExchangeError(resp.StatusCode, &parsed, assertion, cfg.WorkspaceID.GetValue() == "")
 		providerUtils.ApplyRetryAfterHTTP(bErr, resp.Header)

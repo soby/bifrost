@@ -3,7 +3,6 @@ package handlers
 import (
 	"strings"
 
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -47,7 +46,7 @@ func (h *MCPInferenceHandler) executeTool(ctx *fasthttp.RequestCtx) {
 // executeChatMCPTool handles POST /v1/mcp/tool/execute?format=chat - Execute MCP tool
 func (h *MCPInferenceHandler) executeChatMCPTool(ctx *fasthttp.RequestCtx) {
 	var req schemas.ChatAssistantMessageToolCall
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 		return
 	}
@@ -80,7 +79,7 @@ func (h *MCPInferenceHandler) executeChatMCPTool(ctx *fasthttp.RequestCtx) {
 // executeResponsesMCPTool handles POST /v1/mcp/tool/execute?format=responses - Execute MCP tool
 func (h *MCPInferenceHandler) executeResponsesMCPTool(ctx *fasthttp.RequestCtx) {
 	var req schemas.ResponsesToolMessage
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 		return
 	}

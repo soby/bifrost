@@ -11,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	"github.com/fasthttp/websocket"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -291,7 +290,7 @@ func (h *WebSocketHandler) BroadcastUpdatesToClients(tags []string) {
 		Tags: tags,
 	}
 
-	data, err := sonic.Marshal(message)
+	data, err := schemas.Marshal(message)
 	if err != nil {
 		logger.Error("failed to marshal store update: %v", err)
 		return
@@ -311,7 +310,7 @@ func (h *WebSocketHandler) BroadcastEvent(eventType string, data interface{}) {
 		Data: data,
 	}
 
-	bytes, err := sonic.Marshal(message)
+	bytes, err := schemas.Marshal(message)
 	if err != nil {
 		logger.Error("failed to marshal event %s: %v", eventType, err)
 		return
@@ -327,7 +326,7 @@ func (h *WebSocketHandler) BroadcastNotification(notification *schemas.Notificat
 		Type string                `json:"type"`
 		Data *schemas.Notification `json:"data"`
 	}{Type: "notification", Data: notification}
-	data, err := sonic.Marshal(message)
+	data, err := schemas.Marshal(message)
 	if err != nil {
 		logger.Error("failed to marshal notification: %v", err)
 		return

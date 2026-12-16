@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/maximhq/bifrost/framework/queryscope"
 	"github.com/maximhq/bifrost/framework/warp"
@@ -112,7 +111,7 @@ func (h *WarpHandler) chat(ctx *fasthttp.RequestCtx) {
 		SendError(ctx, fasthttp.StatusRequestEntityTooLarge, "Conversation is too long. Start a new chat.")
 		return
 	}
-	if err := sonic.Unmarshal(ctx.PostBody(), &request); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &request); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 		return
 	}
@@ -180,7 +179,7 @@ func (h *WarpHandler) chatStreaming(ctx *fasthttp.RequestCtx, agentCtx context.C
 		}()
 
 		h.service.RunTurn(agentCtx, turn, func(event warp.Event) bool {
-			payload, err := sonic.Marshal(event)
+			payload, err := schemas.Marshal(event)
 			if err != nil {
 				return true
 			}

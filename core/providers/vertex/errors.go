@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/providers/gemini"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -69,22 +68,22 @@ func parseVertexErrorBody(resp *fasthttp.Response) *schemas.BifrostError {
 			bifrostErr.Error.Type = &status
 		}
 		var rawResponse interface{}
-		if err := sonic.Unmarshal(decodedBody, &rawResponse); err != nil {
+		if err := schemas.Unmarshal(decodedBody, &rawResponse); err != nil {
 			rawResponse = string(decodedBody)
 		}
 		bifrostErr.ExtraFields.RawResponse = rawResponse
 		return bifrostErr
 	}
 
-	if err := sonic.Unmarshal(decodedBody, &openAIErr); err != nil || openAIErr.Error == nil {
+	if err := schemas.Unmarshal(decodedBody, &openAIErr); err != nil || openAIErr.Error == nil {
 		// Try Vertex error format if OpenAI format fails or is incomplete
-		if err := sonic.Unmarshal(decodedBody, &vertexErr); err != nil {
+		if err := schemas.Unmarshal(decodedBody, &vertexErr); err != nil {
 			//try with single Vertex error format
 			var vertexErr VertexError
-			if err := sonic.Unmarshal(decodedBody, &vertexErr); err != nil {
+			if err := schemas.Unmarshal(decodedBody, &vertexErr); err != nil {
 				// Try VertexValidationError format (validation errors from Mistral endpoint)
 				var validationErr VertexValidationError
-				if err := sonic.Unmarshal(decodedBody, &validationErr); err != nil {
+				if err := schemas.Unmarshal(decodedBody, &validationErr); err != nil {
 					bifrostErr := providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 					return bifrostErr
 				}
@@ -111,7 +110,7 @@ func parseVertexErrorBody(resp *fasthttp.Response) *schemas.BifrostError {
 	}
 	var single VertexError
 	if openAIStatus == "" {
-		if err := sonic.Unmarshal(decodedBody, &single); err == nil {
+		if err := schemas.Unmarshal(decodedBody, &single); err == nil {
 			openAIStatus = single.Error.Status
 		}
 	}

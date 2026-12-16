@@ -1,7 +1,6 @@
 package vllm
 
 import (
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	schemas "github.com/maximhq/bifrost/core/schemas"
 )
@@ -12,7 +11,7 @@ func HandleVLLMResponse[T any](responseBody []byte, response *T, requestBody []b
 	if bifrostErr != nil {
 		return rawRequest, rawResponse, bifrostErr
 	}
-	if err := sonic.Unmarshal(responseBody, &errorResp); err == nil && errorResp.Error != nil && errorResp.Error.Message != "" {
+	if err := schemas.Unmarshal(responseBody, &errorResp); err == nil && errorResp.Error != nil && errorResp.Error.Message != "" {
 		return rawRequest, rawResponse, &errorResp
 	}
 	return rawRequest, rawResponse, nil

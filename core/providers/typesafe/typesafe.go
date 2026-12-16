@@ -10,8 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
-
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	schemas "github.com/maximhq/bifrost/core/schemas"
 	"github.com/valyala/fasthttp"
@@ -200,7 +198,7 @@ func (provider *TypesafeProvider) fetchNativeCatalog(ctx *schemas.BifrostContext
 		return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseDecode, err)
 	}
 	var listing TypesafeNativeListModelsResponse
-	if err := sonic.Unmarshal(body, &listing); err != nil {
+	if err := schemas.Unmarshal(body, &listing); err != nil {
 		return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 	}
 	return listing.Models, nil

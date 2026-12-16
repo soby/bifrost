@@ -3,7 +3,6 @@ package nebius
 import (
 	"strings"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/schemas"
 )
 
@@ -67,7 +66,7 @@ func (d *NebiusErrorDetail) UnmarshalJSON(data []byte) error {
 	}
 	if len(trimmed) > 0 && trimmed[0] == '[' {
 		var validationErrors []NebiusErrorDetailItem
-		if err := sonic.Unmarshal(data, &validationErrors); err != nil {
+		if err := schemas.Unmarshal(data, &validationErrors); err != nil {
 			return err
 		}
 		d.ValidationErrors = validationErrors
@@ -76,7 +75,7 @@ func (d *NebiusErrorDetail) UnmarshalJSON(data []byte) error {
 
 	// If not an array, try to unmarshal as a string
 	var message string
-	if err := sonic.Unmarshal(data, &message); err != nil {
+	if err := schemas.Unmarshal(data, &message); err != nil {
 		return err
 	}
 	d.Message = &message

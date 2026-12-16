@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/tidwall/sjson"
 	"github.com/valyala/fasthttp"
 
@@ -167,7 +166,7 @@ func (provider *VertexProvider) CachedContentCreate(ctx *schemas.BifrostContext,
 		}
 
 		var err error
-		jsonBody, err = sonic.Marshal(body)
+		jsonBody, err = schemas.Marshal(body)
 		if err != nil {
 			return nil, providerUtils.NewBifrostOperationError("failed to marshal cached content create body", err)
 		}
@@ -203,7 +202,7 @@ func (provider *VertexProvider) CachedContentCreate(ctx *schemas.BifrostContext,
 	}
 
 	var vResp vertexCachedContent
-	if err := sonic.Unmarshal(respBody, &vResp); err != nil {
+	if err := schemas.Unmarshal(respBody, &vResp); err != nil {
 		return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 	}
 
@@ -275,7 +274,7 @@ func (provider *VertexProvider) cachedContentListByKey(ctx *schemas.BifrostConte
 	}
 
 	var vList vertexCachedContentList
-	if err := sonic.Unmarshal(respBody, &vList); err != nil {
+	if err := schemas.Unmarshal(respBody, &vList); err != nil {
 		return nil, latency, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 	}
 
@@ -351,7 +350,7 @@ func (provider *VertexProvider) cachedContentRetrieveByKey(ctx *schemas.BifrostC
 	}
 
 	var vResp vertexCachedContent
-	if err := sonic.Unmarshal(respBody, &vResp); err != nil {
+	if err := schemas.Unmarshal(respBody, &vResp); err != nil {
 		return nil, latency, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 	}
 
@@ -414,7 +413,7 @@ func (provider *VertexProvider) cachedContentUpdateByKey(ctx *schemas.BifrostCon
 	jsonBody, useRaw := providerUtils.CheckAndGetRawRequestBody(ctx, request)
 	if !useRaw || len(jsonBody) == 0 {
 		var marshalErr error
-		jsonBody, marshalErr = sonic.Marshal(body)
+		jsonBody, marshalErr = schemas.Marshal(body)
 		if marshalErr != nil {
 			return nil, 0, providerUtils.NewBifrostOperationError("failed to marshal cached content update body", marshalErr)
 		}
@@ -458,7 +457,7 @@ func (provider *VertexProvider) cachedContentUpdateByKey(ctx *schemas.BifrostCon
 	}
 
 	var vResp vertexCachedContent
-	if err := sonic.Unmarshal(respBody, &vResp); err != nil {
+	if err := schemas.Unmarshal(respBody, &vResp); err != nil {
 		return nil, latency, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 	}
 
@@ -575,7 +574,7 @@ func parseVertexCachedContentError(resp *fasthttp.Response) *schemas.BifrostErro
 	// Fallback to the raw body, replaced below when the body carries a message.
 	message := string(respBody)
 	var errorResp VertexError
-	if err := sonic.Unmarshal(respBody, &errorResp); err == nil && errorResp.Error.Message != "" {
+	if err := schemas.Unmarshal(respBody, &errorResp); err == nil && errorResp.Error.Message != "" {
 		message = errorResp.Error.Message
 	}
 

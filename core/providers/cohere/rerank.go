@@ -3,7 +3,6 @@ package cohere
 import (
 	"sort"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/schemas"
 )
 
@@ -231,7 +230,7 @@ func rerankDocumentText(doc schemas.RerankDocument) string {
 	if doc.Text != "" || len(doc.Data) == 0 {
 		return doc.Text
 	}
-	encoded, err := sonic.Marshal(doc.Data)
+	encoded, err := schemas.Marshal(doc.Data)
 	if err != nil {
 		return doc.Text
 	}

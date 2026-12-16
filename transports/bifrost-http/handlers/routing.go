@@ -14,7 +14,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	"github.com/google/uuid"
 	bifrost "github.com/maximhq/bifrost/core"
@@ -611,7 +610,7 @@ func (h *RoutingHandler) getRoutingRule(ctx *fasthttp.RequestCtx) {
 func (h *RoutingHandler) createRoutingRule(ctx *fasthttp.RequestCtx) {
 	// Parse request body
 	var req CreateRoutingRuleRequest
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 		SendError(ctx, 400, "Invalid JSON")
 		return
 	}
@@ -735,7 +734,7 @@ func (h *RoutingHandler) updateRoutingRule(ctx *fasthttp.RequestCtx) {
 
 	// Parse request body
 	var req UpdateRoutingRuleRequest
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 		SendError(ctx, 400, "Invalid JSON")
 		return
 	}

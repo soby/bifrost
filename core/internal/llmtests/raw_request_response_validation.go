@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/schemas"
 )
 
@@ -48,7 +47,7 @@ func ValidateRawField(field interface{}, fieldName string) error {
 		rawBytes = []byte(v)
 	default:
 		// For other types (e.g., map[string]interface{}), marshal to JSON first
-		rawBytes, err = sonic.Marshal(field)
+		rawBytes, err = schemas.Marshal(field)
 		if err != nil {
 			return fmt.Errorf("%s failed to marshal to JSON: %v", fieldName, err)
 		}

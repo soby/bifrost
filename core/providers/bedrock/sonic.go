@@ -7,7 +7,6 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
 	"github.com/maximhq/bifrost/core/providers/openai"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
@@ -337,7 +336,7 @@ func sonicTools(tools gjson.Result) ([]BedrockSonicTool, error) {
 		schema := "{}"
 		if params := tool.Get("parameters"); params.Exists() {
 			var parsed any
-			if err := sonic.Unmarshal([]byte(params.Raw), &parsed); err != nil {
+			if err := schemas.Unmarshal([]byte(params.Raw), &parsed); err != nil {
 				convErr = fmt.Errorf("tool %q has invalid parameters: %w", name, err)
 				return false
 			}
@@ -523,7 +522,7 @@ func (s *sonicSession) input(body *BedrockSonicInputEventBody) []byte {
 // modelEvent translates one Nova Sonic output event into OpenAI Realtime server events.
 func (s *sonicSession) modelEvent(raw []byte) [][]byte {
 	var event BedrockSonicOutputEvent
-	if err := sonic.Unmarshal(raw, &event); err != nil {
+	if err := schemas.Unmarshal(raw, &event); err != nil {
 		return s.errorReply("server_error", "invalid_upstream_event", "failed to decode Nova Sonic event")
 	}
 	ev := &event.Event

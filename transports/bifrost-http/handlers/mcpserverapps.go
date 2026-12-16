@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 	coremcp "github.com/maximhq/bifrost/core/mcp"
@@ -52,7 +51,7 @@ func toolMeta(tool schemas.ChatTool) (meta, aggregate *mcp.Meta) {
 		return nil, nil
 	}
 	meta = &mcp.Meta{}
-	if sonic.Unmarshal(tool.MCP.Meta, meta) != nil {
+	if schemas.Unmarshal(tool.MCP.Meta, meta) != nil {
 		return nil, nil
 	}
 	clientName := coremcp.ToolClientName(tool.Function.Name)
@@ -75,7 +74,7 @@ func toolMeta(tool schemas.ChatTool) (meta, aggregate *mcp.Meta) {
 		return meta, nil
 	}
 	aggregate = &mcp.Meta{}
-	if sonic.Unmarshal(raw, aggregate) != nil {
+	if schemas.Unmarshal(raw, aggregate) != nil {
 		return meta, nil
 	}
 	return meta, aggregate

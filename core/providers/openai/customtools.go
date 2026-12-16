@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
 )
@@ -55,7 +54,7 @@ func customToolParameters(syntax, definition string) *schemas.ToolFunctionParame
 
 // wrapCustomToolInput encodes a custom tool input as function call arguments.
 func wrapCustomToolInput(input string) string {
-	encoded, err := sonic.MarshalString(input)
+	encoded, err := schemas.MarshalString(input)
 	if err != nil {
 		return `{"` + customToolInputParam + `":""}`
 	}

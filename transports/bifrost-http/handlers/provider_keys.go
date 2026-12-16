@@ -17,7 +17,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -116,7 +115,7 @@ func (h *ProviderHandler) createProviderKey(ctx *fasthttp.RequestCtx) {
 	}
 
 	var key schemas.Key
-	if err := sonic.Unmarshal(ctx.PostBody(), &key); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &key); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 		return
 	}
@@ -515,7 +514,7 @@ func (h *ProviderHandler) refreshProviderKeyModels(ctx *fasthttp.RequestCtx) {
 // and zero its weight.
 func decodeKeyUpdate(body []byte, oldRawKey schemas.Key) (schemas.Key, error) {
 	var updateKey schemas.Key
-	if err := sonic.Unmarshal(body, &updateKey); err != nil {
+	if err := schemas.Unmarshal(body, &updateKey); err != nil {
 		return schemas.Key{}, err
 	}
 	for field, keep := range map[string]func(){

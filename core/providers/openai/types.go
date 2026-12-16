@@ -10,7 +10,6 @@ import (
 	"strings"
 	"unsafe"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/tidwall/gjson"
@@ -109,25 +108,25 @@ func (e *OpenAIEmbeddingInput) UnmarshalJSON(data []byte) error {
 	e.Embeddings = nil
 	// Try string
 	var s string
-	if err := sonic.Unmarshal(data, &s); err == nil {
+	if err := schemas.Unmarshal(data, &s); err == nil {
 		e.Text = &s
 		return nil
 	}
 	// Try []string
 	var ss []string
-	if err := sonic.Unmarshal(data, &ss); err == nil {
+	if err := schemas.Unmarshal(data, &ss); err == nil {
 		e.Texts = ss
 		return nil
 	}
 	// Try []int
 	var i []int
-	if err := sonic.Unmarshal(data, &i); err == nil {
+	if err := schemas.Unmarshal(data, &i); err == nil {
 		e.Embedding = i
 		return nil
 	}
 	// Try [][]int
 	var i2 [][]int
-	if err := sonic.Unmarshal(data, &i2); err == nil {
+	if err := schemas.Unmarshal(data, &i2); err == nil {
 		e.Embeddings = i2
 		return nil
 	}
@@ -194,7 +193,7 @@ type OpenAIDecisionQuestion struct {
 // name rather than drop them unseen.
 func (q *OpenAIDecisionQuestion) UnmarshalJSON(data []byte) error {
 	type alias OpenAIDecisionQuestion
-	if err := sonic.Unmarshal(data, (*alias)(q)); err != nil {
+	if err := schemas.Unmarshal(data, (*alias)(q)); err != nil {
 		return err
 	}
 	q.unknown = unknownJSONFields(data, "type", "name", "instructions", "choices", "levels")
@@ -214,7 +213,7 @@ type OpenAIDecisionChoice struct {
 // not define.
 func (c *OpenAIDecisionChoice) UnmarshalJSON(data []byte) error {
 	type alias OpenAIDecisionChoice
-	if err := sonic.Unmarshal(data, (*alias)(c)); err != nil {
+	if err := schemas.Unmarshal(data, (*alias)(c)); err != nil {
 		return err
 	}
 	c.unknown = unknownJSONFields(data, "value", "description")
@@ -234,7 +233,7 @@ type OpenAIDecisionLevel struct {
 // not define.
 func (l *OpenAIDecisionLevel) UnmarshalJSON(data []byte) error {
 	type alias OpenAIDecisionLevel
-	if err := sonic.Unmarshal(data, (*alias)(l)); err != nil {
+	if err := schemas.Unmarshal(data, (*alias)(l)); err != nil {
 		return err
 	}
 	l.unknown = unknownJSONFields(data, "label", "description")
@@ -271,7 +270,7 @@ var openAIDecisionRequestKnownFields = map[string]bool{
 // field, compacted, in ExtraParams.
 func (r *OpenAIDecisionRequest) UnmarshalJSON(data []byte) error {
 	type alias OpenAIDecisionRequest
-	if err := sonic.Unmarshal(data, (*alias)(r)); err != nil {
+	if err := schemas.Unmarshal(data, (*alias)(r)); err != nil {
 		return err
 	}
 	r.ExtraParams = nil
@@ -335,10 +334,10 @@ type OpenAIDecisionAnswer struct {
 // none.
 func (a OpenAIDecisionAnswer) MarshalJSON() ([]byte, error) {
 	if a.Name != nil {
-		return sonic.Marshal(a.DecisionAnswer)
+		return schemas.Marshal(a.DecisionAnswer)
 	}
 	type answer schemas.DecisionAnswer
-	return sonic.Marshal(struct {
+	return schemas.Marshal(struct {
 		Type schemas.DecisionType `json:"type"`
 		Name *string              `json:"name"`
 		answer
@@ -759,7 +758,7 @@ func (req *OpenAIChatRequest) UnmarshalJSON(data []byte) error {
 		Fallbacks               []string        `json:"fallbacks,omitempty"`
 	}
 	var base baseFields
-	if err := sonic.Unmarshal(data, &base); err != nil {
+	if err := schemas.Unmarshal(data, &base); err != nil {
 		return err
 	}
 	req.Model = base.Model
@@ -771,7 +770,7 @@ func (req *OpenAIChatRequest) UnmarshalJSON(data []byte) error {
 
 	// Unmarshal ChatParameters (which has its own custom unmarshaller)
 	var params schemas.ChatParameters
-	if err := sonic.Unmarshal(data, &params); err != nil {
+	if err := schemas.Unmarshal(data, &params); err != nil {
 		return err
 	}
 	req.ChatParameters = params
@@ -891,13 +890,13 @@ type OpenAIResponsesRequestInput struct {
 // UnmarshalJSON unmarshals the responses request input
 func (r *OpenAIResponsesRequestInput) UnmarshalJSON(data []byte) error {
 	var str string
-	if err := sonic.Unmarshal(data, &str); err == nil {
+	if err := schemas.Unmarshal(data, &str); err == nil {
 		r.OpenAIResponsesRequestInputStr = &str
 		r.OpenAIResponsesRequestInputArray = nil
 		return nil
 	}
 	var array []schemas.ResponsesMessage
-	if err := sonic.Unmarshal(data, &array); err == nil {
+	if err := schemas.Unmarshal(data, &array); err == nil {
 		r.OpenAIResponsesRequestInputStr = nil
 		r.OpenAIResponsesRequestInputArray = array
 		return nil
@@ -1709,7 +1708,7 @@ func (response *OpenAIListModelsResponse) UnmarshalJSON(data []byte) error {
 
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 || trimmed[0] != '[' {
-		return sonic.Unmarshal(trimmed, (*envelope)(response))
+		return schemas.Unmarshal(trimmed, (*envelope)(response))
 	}
 
 	var models []struct {
@@ -1717,7 +1716,7 @@ func (response *OpenAIListModelsResponse) UnmarshalJSON(data []byte) error {
 		Organization  string `json:"organization"`
 		ContextLength *int   `json:"context_length,omitempty"`
 	}
-	if err := sonic.Unmarshal(trimmed, &models); err != nil {
+	if err := schemas.Unmarshal(trimmed, &models); err != nil {
 		return err
 	}
 

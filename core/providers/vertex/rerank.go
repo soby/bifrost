@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/schemas"
 )
 
@@ -99,7 +98,7 @@ func ToVertexRankRequest(bifrostReq *schemas.BifrostRerankRequest, options *vert
 		recordID := fmt.Sprintf("%s%d", vertexSyntheticRecordPrefix, i)
 		content := doc.Text
 		if content == "" && len(doc.Data) > 0 {
-			if encoded, err := sonic.Marshal(doc.Data); err == nil {
+			if encoded, err := schemas.Marshal(doc.Data); err == nil {
 				content = string(encoded)
 			}
 		}
@@ -305,7 +304,7 @@ func parseDiscoveryEngineErrorMessage(responseBody []byte) string {
 	}
 
 	var errorResponse map[string]interface{}
-	if err := sonic.Unmarshal(responseBody, &errorResponse); err == nil {
+	if err := schemas.Unmarshal(responseBody, &errorResponse); err == nil {
 		if rawError, exists := errorResponse["error"]; exists {
 			if errorMap, ok := rawError.(map[string]interface{}); ok {
 				if message, ok := schemas.SafeExtractString(errorMap["message"]); ok && strings.TrimSpace(message) != "" {

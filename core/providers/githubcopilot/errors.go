@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/bytedance/sonic"
-
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/valyala/fasthttp"
@@ -49,7 +47,7 @@ func parseCopilotError(resp *fasthttp.Response) *schemas.BifrostError {
 	body := resp.Body()
 	if len(body) > 0 {
 		var parsed copilotErrorBody
-		if err := sonic.Unmarshal(body, &parsed); err == nil {
+		if err := schemas.Unmarshal(body, &parsed); err == nil {
 			if parsed.Error.Message != "" {
 				bifrostErr.Error.Message = parsed.Error.Message
 			} else if parsed.Message != "" {

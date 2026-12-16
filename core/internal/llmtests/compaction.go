@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bytedance/sonic"
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/providers/anthropic"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -205,7 +204,7 @@ func assertCompactionEgress(t *testing.T, provider schemas.ModelProvider, rawReq
 	if rawRequest == nil {
 		t.Fatal("raw request not captured; BifrostContextKeySendBackRawRequest should have been honoured")
 	}
-	rawJSON, err := sonic.Marshal(rawRequest)
+	rawJSON, err := schemas.Marshal(rawRequest)
 	if err != nil {
 		t.Fatalf("raw request is not JSON-marshalable: %v", err)
 	}

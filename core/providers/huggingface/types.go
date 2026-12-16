@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
 )
@@ -35,7 +34,7 @@ type HuggingFaceListModelsResponse struct {
 func (r *HuggingFaceListModelsResponse) UnmarshalJSON(data []byte) error {
 	// Try unmarshaling as an array first (most common for /api/models)
 	var arr []HuggingFaceModel
-	if err := sonic.Unmarshal(data, &arr); err == nil {
+	if err := schemas.Unmarshal(data, &arr); err == nil {
 		r.Models = arr
 		return nil
 	}
@@ -44,7 +43,7 @@ func (r *HuggingFaceListModelsResponse) UnmarshalJSON(data []byte) error {
 	var obj struct {
 		Models []HuggingFaceModel `json:"models"`
 	}
-	if err := sonic.Unmarshal(data, &obj); err == nil {
+	if err := schemas.Unmarshal(data, &obj); err == nil {
 		r.Models = obj.Models
 		return nil
 	}
@@ -202,14 +201,14 @@ func (i *InputsCustomType) UnmarshalJSON(data []byte) error {
 
 	// Try string
 	var text string
-	if err := sonic.Unmarshal(data, &text); err == nil {
+	if err := schemas.Unmarshal(data, &text); err == nil {
 		i.Text = &text
 		return nil
 	}
 
 	// Try array
 	var texts []string
-	if err := sonic.Unmarshal(data, &texts); err == nil {
+	if err := schemas.Unmarshal(data, &texts); err == nil {
 		i.Texts = texts
 		return nil
 	}
@@ -217,7 +216,7 @@ func (i *InputsCustomType) UnmarshalJSON(data []byte) error {
 	// Try object
 	type alias InputsCustomType
 	var obj alias
-	if err := sonic.Unmarshal(data, &obj); err == nil {
+	if err := schemas.Unmarshal(data, &obj); err == nil {
 		*i = InputsCustomType(obj)
 		return nil
 	}
@@ -339,14 +338,14 @@ func (e HuggingFaceTranscriptionEarlyStopping) MarshalJSON() ([]byte, error) {
 func (e *HuggingFaceTranscriptionEarlyStopping) UnmarshalJSON(data []byte) error {
 	// Try boolean first
 	var boolVal bool
-	if err := sonic.Unmarshal(data, &boolVal); err == nil {
+	if err := schemas.Unmarshal(data, &boolVal); err == nil {
 		e.BoolValue = &boolVal
 		return nil
 	}
 
 	// Try string
 	var stringVal string
-	if err := sonic.Unmarshal(data, &stringVal); err == nil {
+	if err := schemas.Unmarshal(data, &stringVal); err == nil {
 		e.StringValue = &stringVal
 		return nil
 	}

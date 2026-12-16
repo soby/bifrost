@@ -170,7 +170,7 @@ func (g *GeminiGenerationRequest) UnmarshalJSON(data []byte) error {
 		Alias: (*Alias)(g),
 	}
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, aux); err != nil {
 		return err
 	}
 
@@ -220,7 +220,7 @@ func (s GeminiSessionID) MarshalJSON() ([]byte, error) {
 	if s.Numeric {
 		return []byte(s.Value), nil
 	}
-	return sonic.Marshal(s.Value)
+	return schemas.Marshal(s.Value)
 }
 
 // UnmarshalJSON accepts a string or a number.
@@ -321,7 +321,7 @@ func (f *FunctionCallingConfig) UnmarshalJSON(data []byte) error {
 		Alias: (*Alias)(f),
 	}
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, aux); err != nil {
 		return err
 	}
 
@@ -401,7 +401,7 @@ func (t *ToolConfig) UnmarshalJSON(data []byte) error {
 		Alias: (*Alias)(t),
 	}
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, aux); err != nil {
 		return err
 	}
 
@@ -499,7 +499,7 @@ func (i *Interval) UnmarshalJSON(data []byte) error {
 		Alias: (*Alias)(i),
 	}
 
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 
@@ -567,7 +567,7 @@ func (s *SearchTypes) UnmarshalJSON(data []byte) error {
 		Alias: (*Alias)(s),
 	}
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, aux); err != nil {
 		return err
 	}
 
@@ -607,7 +607,7 @@ func (g *GoogleSearch) UnmarshalJSON(data []byte) error {
 		Alias: (*Alias)(g),
 	}
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, aux); err != nil {
 		return err
 	}
 
@@ -972,7 +972,7 @@ func nativeToolJSON(data []byte) json.RawMessage {
 
 func (r *Retrieval) UnmarshalJSON(data []byte) error {
 	type alias Retrieval
-	if err := sonic.Unmarshal(data, (*alias)(r)); err != nil {
+	if err := schemas.Unmarshal(data, (*alias)(r)); err != nil {
 		return err
 	}
 	r.raw = nativeToolJSON(data)
@@ -989,7 +989,7 @@ func (r Retrieval) MarshalJSON() ([]byte, error) {
 
 func (g *GoogleSearchRetrieval) UnmarshalJSON(data []byte) error {
 	type alias GoogleSearchRetrieval
-	if err := sonic.Unmarshal(data, (*alias)(g)); err != nil {
+	if err := schemas.Unmarshal(data, (*alias)(g)); err != nil {
 		return err
 	}
 	g.raw = nativeToolJSON(data)
@@ -1006,7 +1006,7 @@ func (g GoogleSearchRetrieval) MarshalJSON() ([]byte, error) {
 
 func (e *EnterpriseWebSearch) UnmarshalJSON(data []byte) error {
 	type alias EnterpriseWebSearch
-	if err := sonic.Unmarshal(data, (*alias)(e)); err != nil {
+	if err := schemas.Unmarshal(data, (*alias)(e)); err != nil {
 		return err
 	}
 	e.raw = nativeToolJSON(data)
@@ -1023,7 +1023,7 @@ func (e EnterpriseWebSearch) MarshalJSON() ([]byte, error) {
 
 func (g *GoogleMaps) UnmarshalJSON(data []byte) error {
 	type alias GoogleMaps
-	if err := sonic.Unmarshal(data, (*alias)(g)); err != nil {
+	if err := schemas.Unmarshal(data, (*alias)(g)); err != nil {
 		return err
 	}
 	g.raw = nativeToolJSON(data)
@@ -1040,7 +1040,7 @@ func (g GoogleMaps) MarshalJSON() ([]byte, error) {
 
 func (u *URLContext) UnmarshalJSON(data []byte) error {
 	type alias URLContext
-	if err := sonic.Unmarshal(data, (*alias)(u)); err != nil {
+	if err := schemas.Unmarshal(data, (*alias)(u)); err != nil {
 		return err
 	}
 	u.raw = nativeToolJSON(data)
@@ -1056,7 +1056,7 @@ func (u URLContext) MarshalJSON() ([]byte, error) {
 
 func (c *ToolComputerUse) UnmarshalJSON(data []byte) error {
 	type alias ToolComputerUse
-	if err := sonic.Unmarshal(data, (*alias)(c)); err != nil {
+	if err := schemas.Unmarshal(data, (*alias)(c)); err != nil {
 		return err
 	}
 	c.raw = nativeToolJSON(data)
@@ -1124,7 +1124,7 @@ func (t *Tool) UnmarshalJSON(data []byte) error {
 		Alias: (*Alias)(t),
 	}
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, aux); err != nil {
 		return err
 	}
 
@@ -1294,7 +1294,7 @@ func (g *GenerationConfig) UnmarshalJSON(data []byte) error {
 		Alias: (*Alias)(g),
 	}
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, aux); err != nil {
 		return err
 	}
 
@@ -1509,7 +1509,7 @@ func (s *Schema) UnmarshalJSON(data []byte) error {
 
 	var aux schemaAlias
 	withConstraints := schemaWithFlexibleConstraints{schemaAlias: &aux}
-	if err := sonic.Unmarshal(data, &withConstraints); err != nil {
+	if err := schemas.Unmarshal(data, &withConstraints); err != nil {
 		return err
 	}
 
@@ -1580,7 +1580,7 @@ func (p *PrebuiltVoiceConfig) UnmarshalJSON(data []byte) error {
 		VoiceNameSnake string `json:"voice_name,omitempty"`
 	}
 	var aux Alias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 	p.VoiceName = aux.VoiceNameCamel
@@ -1613,7 +1613,7 @@ func (v *VoiceConfig) UnmarshalJSON(data []byte) error {
 		PrebuiltVoiceConfigSnake *PrebuiltVoiceConfig `json:"prebuilt_voice_config,omitempty"`
 	}
 	var aux Alias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 	v.PrebuiltVoiceConfig = aux.PrebuiltVoiceConfigCamel
@@ -1671,7 +1671,7 @@ func (s *SpeechConfig) UnmarshalJSON(data []byte) error {
 	}
 
 	var aux Alias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 	s.VoiceConfig = aux.VoiceConfigCamel
@@ -1715,7 +1715,7 @@ func (tc *GenerationConfigThinkingConfig) UnmarshalJSON(data []byte) error {
 	}
 
 	var aux Alias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 
@@ -1812,7 +1812,7 @@ func (t *ToolCall) UnmarshalJSON(data []byte) error {
 		*Alias
 		ToolTypeSnake string `json:"tool_type,omitempty"`
 	}{Alias: (*Alias)(t)}
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 	if t.ToolType == "" && aux.ToolTypeSnake != "" {
@@ -1840,7 +1840,7 @@ func (t *ToolResponse) UnmarshalJSON(data []byte) error {
 		*Alias
 		ToolTypeSnake string `json:"tool_type,omitempty"`
 	}{Alias: (*Alias)(t)}
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 	if t.ToolType == "" && aux.ToolTypeSnake != "" {
@@ -2015,7 +2015,7 @@ func (p *Part) UnmarshalJSON(data []byte) error {
 	}
 
 	var aux PartAlias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 
@@ -2091,7 +2091,7 @@ func (m *PartMediaResolution) UnmarshalJSON(data []byte) error {
 	}
 
 	var aux PartMediaResolutionAlias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 
@@ -2128,7 +2128,7 @@ func (b *Blob) UnmarshalJSON(data []byte) error {
 	}
 
 	var aux BlobAlias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 
@@ -2231,7 +2231,7 @@ func (f *FileData) UnmarshalJSON(data []byte) error {
 	}
 
 	var aux FileDataAlias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 
@@ -2403,7 +2403,7 @@ type dateJSON civil.Date
 
 func (d *dateJSON) UnmarshalJSON(data []byte) error {
 	m := make(map[string]int)
-	if err := sonic.Unmarshal(data, &m); err != nil {
+	if err := schemas.Unmarshal(data, &m); err != nil {
 		return fmt.Errorf("failed to unmarshal date from map: %w", err)
 	}
 
@@ -2450,7 +2450,7 @@ func (c *Citation) UnmarshalJSON(data []byte) error {
 		Alias: (*Alias)(c),
 	}
 
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 
@@ -2798,7 +2798,7 @@ func (g *GenerateContentResponse) UnmarshalJSON(data []byte) error {
 		Alias: (*Alias)(g),
 	}
 
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 
@@ -2941,7 +2941,7 @@ func (g *GeminiBatchStats) UnmarshalJSON(data []byte) error {
 		PendingRequestCount    string `json:"pendingRequestCount"`
 		SuccessfulRequestCount string `json:"successfulRequestCount"`
 	}
-	if err := sonic.Unmarshal(data, &raw); err != nil {
+	if err := schemas.Unmarshal(data, &raw); err != nil {
 		return err
 	}
 	if raw.RequestCount != "" {
@@ -3132,7 +3132,7 @@ func (g *GeminiCountTokensRequest) UnmarshalJSON(data []byte) error {
 		GenerateContentRequest      *GeminiGenerationRequest `json:"generateContentRequest,omitempty"`
 		GenerateContentRequestSnake *GeminiGenerationRequest `json:"generate_content_request,omitempty"`
 	}
-	if err := sonic.Unmarshal(data, &envelope); err != nil {
+	if err := schemas.Unmarshal(data, &envelope); err != nil {
 		return err
 	}
 	g.GenerateContentRequest = envelope.GenerateContentRequest
@@ -3354,7 +3354,7 @@ func (v *VideoImageData) UnmarshalJSON(data []byte) error {
 	}
 
 	var aux VideoImageDataAlias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 
@@ -3652,7 +3652,7 @@ func (f *GeminiFileUploadHandlerReqFile) UnmarshalJSON(data []byte) error {
 		DisplayNameSnake string `json:"display_name"`
 	}
 	var alias Alias
-	if err := sonic.Unmarshal(data, &alias); err != nil {
+	if err := schemas.Unmarshal(data, &alias); err != nil {
 		return err
 	}
 	// Prefer camelCase over snake_case

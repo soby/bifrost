@@ -2,8 +2,8 @@ package runway
 
 import (
 	"fmt"
+	"github.com/maximhq/bifrost/core/schemas"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 )
 
@@ -55,14 +55,14 @@ func (pi *PromptImage) UnmarshalJSON(data []byte) error {
 	pi.PromptImageObject = nil
 
 	var stringContent string
-	if err := sonic.Unmarshal(data, &stringContent); err == nil {
+	if err := schemas.Unmarshal(data, &stringContent); err == nil {
 		pi.PromptImageStr = &stringContent
 		return nil
 	}
 
 	// Try to unmarshal as a direct array of PromptImageObject
 	var arrayContent []PromptImageObject
-	if err := sonic.Unmarshal(data, &arrayContent); err == nil {
+	if err := schemas.Unmarshal(data, &arrayContent); err == nil {
 		pi.PromptImageObject = arrayContent
 		return nil
 	}

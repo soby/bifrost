@@ -17,7 +17,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/tidwall/gjson"
@@ -68,7 +67,7 @@ func resolveModelAndProvider(_ *fasthttp.RequestCtx, _ *lib.Config, model string
 // the caller.
 func prepareRequest[T baseRequest](ctx *fasthttp.RequestCtx, config *lib.Config, knownFields map[string]bool) (*T, *requestBase, error) {
 	req := new(T)
-	if err := sonic.Unmarshal(ctx.PostBody(), req); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), req); err != nil {
 		return nil, nil, fmt.Errorf("Invalid request payload")
 	}
 	provider, modelName, err := resolveModelAndProvider(ctx, config, (*req).getModel())
@@ -477,7 +476,7 @@ func (cr *ChatRequest) UnmarshalJSON(data []byte) error {
 	// First, unmarshal BifrostParams fields directly
 	type bifrostAlias BifrostParams
 	var bp bifrostAlias
-	if err := sonic.Unmarshal(data, &bp); err != nil {
+	if err := schemas.Unmarshal(data, &bp); err != nil {
 		return err
 	}
 	cr.BifrostParams = BifrostParams(bp)
@@ -486,7 +485,7 @@ func (cr *ChatRequest) UnmarshalJSON(data []byte) error {
 	var msgStruct struct {
 		Messages []schemas.ChatMessage `json:"messages"`
 	}
-	if err := sonic.Unmarshal(data, &msgStruct); err != nil {
+	if err := schemas.Unmarshal(data, &msgStruct); err != nil {
 		return err
 	}
 	cr.Messages = msgStruct.Messages
@@ -495,7 +494,7 @@ func (cr *ChatRequest) UnmarshalJSON(data []byte) error {
 	if cr.ChatParameters == nil {
 		cr.ChatParameters = &schemas.ChatParameters{}
 	}
-	if err := sonic.Unmarshal(data, cr.ChatParameters); err != nil {
+	if err := schemas.Unmarshal(data, cr.ChatParameters); err != nil {
 		return err
 	}
 
@@ -543,7 +542,7 @@ func (r *ResponsesRequestInput) UnmarshalJSON(data []byte) error {
 			continue
 		case '"':
 			var str string
-			if err := sonic.Unmarshal(data, &str); err != nil {
+			if err := schemas.Unmarshal(data, &str); err != nil {
 				return fmt.Errorf("invalid responses request input")
 			}
 			r.ResponsesRequestInputStr = &str
@@ -553,7 +552,7 @@ func (r *ResponsesRequestInput) UnmarshalJSON(data []byte) error {
 			// null decodes to the empty string, matching what the previous
 			// try-string-first implementation produced.
 			var str string
-			if err := sonic.Unmarshal(data, &str); err != nil {
+			if err := schemas.Unmarshal(data, &str); err != nil {
 				return fmt.Errorf("invalid responses request input")
 			}
 			r.ResponsesRequestInputStr = &str
@@ -563,7 +562,7 @@ func (r *ResponsesRequestInput) UnmarshalJSON(data []byte) error {
 		break
 	}
 	var array []schemas.ResponsesMessage
-	if err := sonic.Unmarshal(data, &array); err != nil {
+	if err := schemas.Unmarshal(data, &array); err != nil {
 		return fmt.Errorf("invalid responses request input")
 	}
 	r.ResponsesRequestInputStr = nil
@@ -615,28 +614,28 @@ type EmbeddingRequestInput struct {
 
 func (e *EmbeddingRequestInput) UnmarshalJSON(data []byte) error {
 	var str string
-	if err := sonic.Unmarshal(data, &str); err == nil {
+	if err := schemas.Unmarshal(data, &str); err == nil {
 		e.Str = &str
 		return nil
 	}
 	var strs []string
-	if err := sonic.Unmarshal(data, &strs); err == nil {
+	if err := schemas.Unmarshal(data, &strs); err == nil {
 		e.Strs = strs
 		return nil
 	}
 	// Both token forms must precede Items: a bare number array would otherwise be read as
 	// an item list and fail to decode.
 	var tokens []int
-	if err := sonic.Unmarshal(data, &tokens); err == nil {
+	if err := schemas.Unmarshal(data, &tokens); err == nil {
 		e.Tokens = tokens
 		return nil
 	}
 	var tokenBatches [][]int
-	if err := sonic.Unmarshal(data, &tokenBatches); err == nil {
+	if err := schemas.Unmarshal(data, &tokenBatches); err == nil {
 		e.TokenBatches = tokenBatches
 		return nil
 	}
-	return sonic.Unmarshal(data, &e.Items)
+	return schemas.Unmarshal(data, &e.Items)
 }
 
 // toEmbeddingInput normalises every input variant into []EmbeddingInputItem.
@@ -803,16 +802,13 @@ func effectiveStream(bodyStream *bool) bool {
 	return false
 }
 
-// extraParamsJSON decodes extra parameter values with numbers as json.Number, so
-// integers beyond 2^53 (seeds, ids) and decimal literals reach the provider exactly
-// as the caller sent them instead of being rounded through float64.
-var extraParamsJSON = sonic.Config{UseNumber: true}.Froze()
-
-// extractExtraParams processes unknown fields from JSON data into ExtraParams
+// extractExtraParams processes unknown fields from JSON data into ExtraParams.
+// Numbers are decoded as json.Number so integers beyond 2^53 (seeds, ids) and
+// decimal literals reach the provider exactly as the caller sent them.
 func extractExtraParams(data []byte, knownFields map[string]bool) (map[string]any, error) {
 	// Parse JSON to extract unknown fields
 	var rawData map[string]json.RawMessage
-	if err := sonic.Unmarshal(data, &rawData); err != nil {
+	if err := schemas.Unmarshal(data, &rawData); err != nil {
 		return nil, err
 	}
 
@@ -821,7 +817,7 @@ func extractExtraParams(data []byte, knownFields map[string]bool) (map[string]an
 	for key, value := range rawData {
 		if !knownFields[key] {
 			var v any
-			if err := extraParamsJSON.Unmarshal(value, &v); err != nil {
+			if err := schemas.UnmarshalUseNumber(value, &v); err != nil {
 				continue // Skip fields that can't be unmarshaled
 			}
 			extraParams[key] = v
@@ -2481,7 +2477,7 @@ func (h *CompletionHandler) handleStreamingResponseWithChatUsage(ctx *fasthttp.R
 			logs, err := postHookCompleter()
 			if err != nil {
 				if sendSSEOnError {
-					errorJSON, marshalErr := sonic.Marshal(map[string]string{"error": err.Error()})
+					errorJSON, marshalErr := schemas.Marshal(map[string]string{"error": err.Error()})
 					if marshalErr == nil {
 						reader.SendError(errorJSON)
 					}
@@ -2542,7 +2538,7 @@ func (h *CompletionHandler) handleStreamingResponseWithChatUsage(ctx *fasthttp.R
 		// chunk is logged, an error frame goes to the client, upstream is cancelled and
 		// drained, then the teardown closes the stream.
 		defer lib.RecoverStreamProducer(cancel, stream, func() {
-			if errorJSON, err := sonic.Marshal(lib.SanitizeBifrostErrorForClient(lib.StreamProducerPanicError())); err == nil {
+			if errorJSON, err := schemas.Marshal(lib.SanitizeBifrostErrorForClient(lib.StreamProducerPanicError())); err == nil {
 				if stripExtraFields {
 					errorJSON = lib.StripExtraFields(errorJSON)
 				}
@@ -2579,7 +2575,7 @@ func (h *CompletionHandler) handleStreamingResponseWithChatUsage(ctx *fasthttp.R
 			if requestType == schemas.ChatCompletionStreamRequest && chunk.BifrostChatResponse != nil {
 				chunkJSON, usageJSON, err = marshalChatCompletionStreamEvents(chunk.BifrostChatResponse, includeChatUsage)
 			} else {
-				chunkJSON, err = sonic.Marshal(chunk)
+				chunkJSON, err = schemas.Marshal(chunk)
 			}
 			if err == nil && stripExtraFields {
 				chunkJSON = lib.StripExtraFields(chunkJSON)
@@ -2690,7 +2686,7 @@ func (h *CompletionHandler) handleStreamingResponseWithChatUsage(ctx *fasthttp.R
 								errorPayload = sanitized
 							}
 						}
-						errorJSON, marshalErr := sonic.Marshal(errorPayload)
+						errorJSON, marshalErr := schemas.Marshal(errorPayload)
 						if marshalErr != nil {
 							// The error the hook ended the stream with could not be
 							// rendered, so nothing told the client: not delivered.
@@ -3078,7 +3074,7 @@ func prepareImageEditRequest(ctx *fasthttp.RequestCtx, config *lib.Config) (*Ima
 			}
 		}
 	} else {
-		if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+		if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 			return nil, nil, fmt.Errorf("Invalid request payload")
 		}
 		ep, epErr := extractExtraParams(ctx.PostBody(), imageEditParamsKnownFields)
@@ -3308,7 +3304,7 @@ func (h *CompletionHandler) imageVariation(ctx *fasthttp.RequestCtx) {
 // videoGeneration handles POST /v1/videos - Processes video generation requests
 func (h *CompletionHandler) videoGeneration(ctx *fasthttp.RequestCtx) {
 	var req VideoGenerationRequest
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 		return
 	}
@@ -3447,7 +3443,7 @@ func prepareVideoEditRequest(ctx *fasthttp.RequestCtx, config *lib.Config) (*sch
 			}
 		}
 	} else {
-		if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+		if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 			return nil, fmt.Errorf("Invalid request payload")
 		}
 		ep, epErr := extractExtraParams(ctx.PostBody(), videoEditParamsKnownFields)
@@ -3843,7 +3839,7 @@ func (h *CompletionHandler) videoRemix(ctx *fasthttp.RequestCtx) {
 
 	// Parse request body
 	var req VideoRemixRequest
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 		return
 	}
@@ -3919,7 +3915,7 @@ func resolveBatchProvider(ctx *fasthttp.RequestCtx, config *lib.Config, model st
 // batchCreate handles POST /v1/batches - Create a new batch job
 func (h *CompletionHandler) batchCreate(ctx *fasthttp.RequestCtx) {
 	var req BatchCreateRequest
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 		return
 	}
@@ -4637,7 +4633,7 @@ func (h *CompletionHandler) fileContent(ctx *fasthttp.RequestCtx) {
 // containerCreate handles POST /v1/containers - Create a new container
 func (h *CompletionHandler) containerCreate(ctx *fasthttp.RequestCtx) {
 	var req ContainerCreateRequest
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 		return
 	}
@@ -4906,7 +4902,7 @@ func (h *CompletionHandler) containerFileCreate(ctx *fasthttp.RequestCtx) {
 			FileID   string `json:"file_id"`
 			FilePath string `json:"file_path,omitempty"`
 		}
-		if err := sonic.Unmarshal(ctx.PostBody(), &reqBody); err != nil {
+		if err := schemas.Unmarshal(ctx.PostBody(), &reqBody); err != nil {
 			SendError(ctx, fasthttp.StatusBadRequest, "Invalid JSON body")
 			return
 		}

@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
 )
@@ -155,7 +154,7 @@ type S3Object struct {
 func parseS3ListResponse(body []byte, resp *S3ListObjectsResponse) error {
 	// S3 returns XML, so we need to parse it
 	// Try JSON first (some S3-compatible services return JSON)
-	if err := sonic.Unmarshal(body, resp); err == nil && len(resp.Contents) > 0 {
+	if err := schemas.Unmarshal(body, resp); err == nil && len(resp.Contents) > 0 {
 		return nil
 	}
 

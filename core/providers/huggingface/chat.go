@@ -4,8 +4,6 @@ package huggingface
 import (
 	"fmt"
 
-	"github.com/bytedance/sonic"
-
 	schemas "github.com/maximhq/bifrost/core/schemas"
 )
 
@@ -126,7 +124,7 @@ func ToHuggingFaceChatCompletionRequest(bifrostReq *schemas.BifrostChatRequest) 
 				// the wrapper carries the client's schema bytes through untouched.
 				if jsBytes := rf.RawJSONSchema(); len(jsBytes) > 0 {
 					var hfSchema HuggingFaceJSONSchema
-					if err := sonic.Unmarshal(jsBytes, &hfSchema); err != nil {
+					if err := schemas.Unmarshal(jsBytes, &hfSchema); err != nil {
 						return nil, fmt.Errorf("failed to unmarshal json_schema: %w", err)
 					}
 					hfRF.JSONSchema = &hfSchema

@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/golang-jwt/jwt/v5"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	schemas "github.com/maximhq/bifrost/core/schemas"
@@ -203,7 +202,7 @@ func postTokenRequest(ctx context.Context, hc *http.Client, tokenURL string, for
 	}
 
 	var parsed tokenResponse
-	_ = sonic.Unmarshal(body, &parsed)
+	_ = schemas.Unmarshal(body, &parsed)
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		// The signed assertion and every extra parameter are what this request sent; none of them
 		// may come back to the caller through the error code or description. grant_type and scope are not

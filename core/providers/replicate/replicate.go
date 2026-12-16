@@ -15,7 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	schemas "github.com/maximhq/bifrost/core/schemas"
 	"github.com/valyala/fasthttp"
@@ -387,7 +386,7 @@ func (provider *ReplicateProvider) listDeploymentsByKey(ctx *schemas.BifrostCont
 
 		// Parse response from the copy
 		var pageResponse ReplicateDeploymentListResponse
-		if err := sonic.Unmarshal(bodyCopy, &pageResponse); err != nil {
+		if err := schemas.Unmarshal(bodyCopy, &pageResponse); err != nil {
 			return nil, providerUtils.NewBifrostOperationError(
 				"failed to parse deployments response",
 				err)
@@ -730,7 +729,7 @@ func (provider *ReplicateProvider) TextCompletionStream(ctx *schemas.BifrostCont
 				// Parse done event data
 				var doneData ReplicateDoneEvent
 				if eventData != "" && eventData != "{}" {
-					if err := sonic.Unmarshal(eventDataBytes, &doneData); err != nil {
+					if err := schemas.Unmarshal(eventDataBytes, &doneData); err != nil {
 						provider.logger.Warn(fmt.Sprintf("Failed to parse done event data: %v", err))
 					}
 				}
@@ -1088,7 +1087,7 @@ func (provider *ReplicateProvider) ChatCompletionStream(ctx *schemas.BifrostCont
 				// Parse done event data
 				var doneData ReplicateDoneEvent
 				if eventData != "" && eventData != "{}" {
-					if err := sonic.Unmarshal(eventDataBytes, &doneData); err != nil {
+					if err := schemas.Unmarshal(eventDataBytes, &doneData); err != nil {
 						provider.logger.Warn(fmt.Sprintf("Failed to parse done event data: %v", err))
 					}
 				}
@@ -2091,7 +2090,7 @@ func (provider *ReplicateProvider) ImageGenerationStream(ctx *schemas.BifrostCon
 				// Parse done event data
 				var doneData ReplicateDoneEvent
 				if eventData != "" && eventData != "{}" {
-					if err := sonic.Unmarshal(eventDataBytes, &doneData); err != nil {
+					if err := schemas.Unmarshal(eventDataBytes, &doneData); err != nil {
 						provider.logger.Warn(fmt.Sprintf("Failed to parse done event data: %v", err))
 					}
 				}
@@ -2168,7 +2167,7 @@ func (provider *ReplicateProvider) ImageGenerationStream(ctx *schemas.BifrostCon
 				errorMsg := "stream error"
 
 				if eventData != "" {
-					if err := sonic.Unmarshal(eventDataBytes, &errorData); err != nil {
+					if err := schemas.Unmarshal(eventDataBytes, &errorData); err != nil {
 						provider.logger.Warn(fmt.Sprintf("Failed to parse error event data: %v", err))
 						// Fallback to raw data
 						errorMsg = eventData
@@ -2515,7 +2514,7 @@ func (provider *ReplicateProvider) ImageEditStream(ctx *schemas.BifrostContext, 
 				// Parse done event data
 				var doneData ReplicateDoneEvent
 				if eventData != "" && eventData != "{}" {
-					if err := sonic.Unmarshal(eventDataBytes, &doneData); err != nil {
+					if err := schemas.Unmarshal(eventDataBytes, &doneData); err != nil {
 						provider.logger.Warn(fmt.Sprintf("Failed to parse done event data: %v", err))
 					}
 				}
@@ -2583,7 +2582,7 @@ func (provider *ReplicateProvider) ImageEditStream(ctx *schemas.BifrostContext, 
 			case "error":
 				// Parse error event
 				var errorData ReplicateErrorEvent
-				if err := sonic.Unmarshal(eventDataBytes, &errorData); err != nil {
+				if err := schemas.Unmarshal(eventDataBytes, &errorData); err != nil {
 					provider.logger.Warn(fmt.Sprintf("Failed to parse error event: %v", err))
 					errorData.Detail = eventData
 				}

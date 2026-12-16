@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
 )
@@ -68,7 +67,7 @@ func videoImageDataFromExtraParam(value any) (*VideoImageData, bool) {
 	default:
 		if data, err := providerUtils.MarshalSorted(value); err == nil {
 			var image VideoImageData
-			if sonic.Unmarshal(data, &image) == nil && videoImageDataHasValue(&image) {
+			if schemas.Unmarshal(data, &image) == nil && videoImageDataHasValue(&image) {
 				return &image, true
 			}
 		}
@@ -105,7 +104,7 @@ func fileDataFromExtraParam(value any) (*FileData, bool) {
 	default:
 		if data, err := providerUtils.MarshalSorted(value); err == nil {
 			var fileData FileData
-			if sonic.Unmarshal(data, &fileData) == nil && fileDataHasValue(&fileData) {
+			if schemas.Unmarshal(data, &fileData) == nil && fileDataHasValue(&fileData) {
 				return &fileData, true
 			}
 		}
@@ -136,7 +135,7 @@ func videoReferenceImagesFromExtraParam(value any) ([]VideoReferenceImage, bool)
 	default:
 		if data, err := providerUtils.MarshalSorted(value); err == nil {
 			var referenceImages []VideoReferenceImage
-			if sonic.Unmarshal(data, &referenceImages) == nil {
+			if schemas.Unmarshal(data, &referenceImages) == nil {
 				return referenceImages, true
 			}
 		}
@@ -165,7 +164,7 @@ func videoReferenceImageFromExtraParam(value any) (VideoReferenceImage, bool) {
 	default:
 		if data, err := providerUtils.MarshalSorted(value); err == nil {
 			var referenceImage VideoReferenceImage
-			if sonic.Unmarshal(data, &referenceImage) == nil && videoReferenceImageHasValue(referenceImage) {
+			if schemas.Unmarshal(data, &referenceImage) == nil && videoReferenceImageHasValue(referenceImage) {
 				return referenceImage, true
 			}
 		}

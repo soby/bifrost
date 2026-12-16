@@ -27,7 +27,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/cespare/xxhash/v2"
 	ws "github.com/fasthttp/websocket"
 	"github.com/maximhq/bifrost/core/network"
@@ -191,14 +190,10 @@ func ExtractReasoningItemID(payload string) (id *string, rest string, ok bool) {
 	return &extracted, remaining, true
 }
 
-// sortedAPI is a sonic encoder/decoder that sorts map keys during marshaling.
-// This ensures deterministic JSON output for map[string]interface{} values,
-// which is critical for LLM prompt caching (e.g., Anthropic cache keying).
-var sortedAPI = sonic.Config{SortMapKeys: true}.Froze()
-
-// MarshalSorted marshals v to JSON with map keys sorted alphabetically.
+// MarshalSorted marshals v to JSON with map keys sorted alphabetically
+// without escaping HTML characters, matching sonic.Config{SortMapKeys: true}.
 func MarshalSorted(v interface{}) ([]byte, error) {
-	return sortedAPI.Marshal(v)
+	return schemas.MarshalSortedNoEscapeHTML(v)
 }
 
 // MarshalProviderRequest marshals a converted provider request body to wire JSON.
@@ -214,9 +209,10 @@ func MarshalProviderRequest(v interface{}) ([]byte, error) {
 	return MarshalSorted(v)
 }
 
-// MarshalSortedIndent marshals v to indented JSON with map keys sorted alphabetically.
+// MarshalSortedIndent marshals v to indented JSON with map keys sorted alphabetically
+// without escaping HTML characters.
 func MarshalSortedIndent(v interface{}, prefix, indent string) ([]byte, error) {
-	return sortedAPI.MarshalIndent(v, prefix, indent)
+	return schemas.MarshalSortedIndentNoEscapeHTML(v, prefix, indent)
 }
 
 // SetJSONField sets a field in JSON bytes without disturbing other fields' ordering.
@@ -243,7 +239,7 @@ var setJSONStringFieldInPlaceOptions = sjson.Options{
 // This reduces allocations and GC pressure, but each field still requires a path
 // search and may shift trailing bytes; this is not a bulk update.
 func SetJSONStringFieldInPlace(data []byte, path string, value string) ([]byte, error) {
-	encodedValue, err := sonic.Marshal(value)
+	encodedValue, err := schemas.Marshal(value)
 	if err != nil {
 		return nil, fmt.Errorf("marshal JSON string field: %w", err)
 	}
@@ -299,7 +295,7 @@ func GetJSONSubtree(data []byte, path string) []byte {
 // invokes OrderedMap's custom UnmarshalJSON.
 func UnmarshalOrdered(data []byte) (*schemas.OrderedMap, error) {
 	om := schemas.NewOrderedMap()
-	if err := sonic.Unmarshal(data, om); err != nil {
+	if err := schemas.Unmarshal(data, om); err != nil {
 		return nil, err
 	}
 	return om, nil
@@ -2752,7 +2748,7 @@ func MergeExtraParamsIntoJSON(jsonBody []byte, extraParams map[string]interface{
 		if i > 0 {
 			compact.WriteByte(',')
 		}
-		keyBytes, err := sonic.Marshal(kv.key)
+		keyBytes, err := schemas.Marshal(kv.key)
 		if err != nil {
 			return jsonBody, err
 		}
@@ -3012,7 +3008,7 @@ func handleProviderAPIError(resp *fasthttp.Response, errorResp any) *schemas.Bif
 		var rawErrorResponse interface{}
 		if len(rawBody) > 0 {
 			// Try to unmarshal, but if that fails, store as string
-			if unmarshalErr := sonic.Unmarshal(rawBody, &rawErrorResponse); unmarshalErr != nil {
+			if unmarshalErr := schemas.Unmarshal(rawBody, &rawErrorResponse); unmarshalErr != nil {
 				rawErrorResponse = string(rawBody)
 			}
 		}
@@ -3031,7 +3027,7 @@ func handleProviderAPIError(resp *fasthttp.Response, errorResp any) *schemas.Bif
 
 	// Try to unmarshal decoded body for RawResponse
 	var rawErrorResponse interface{}
-	if err := sonic.Unmarshal(decodedBody, &rawErrorResponse); err != nil {
+	if err := schemas.Unmarshal(decodedBody, &rawErrorResponse); err != nil {
 		// Store raw body as string for RawResponse when JSON parsing fails
 		// Continue to HTML detection and proper error handling below
 		rawErrorResponse = string(decodedBody)
@@ -3069,7 +3065,7 @@ func handleProviderAPIError(resp *fasthttp.Response, errorResp any) *schemas.Bif
 	}
 
 	// Try JSON parsing first
-	if err := sonic.Unmarshal(decodedBody, errorResp); err == nil {
+	if err := schemas.Unmarshal(decodedBody, errorResp); err == nil {
 		// JSON parsing succeeded, return success. The message is seeded from a
 		// root-level "message" so a body the caller's own error shape cannot
 		// describe still reports a reason: AWS answers every Bedrock surface
@@ -3212,7 +3208,7 @@ func HandleProviderResponse[T any](responseBody []byte, response *T, requestBody
 	}
 
 	// Unmarshal the structured response
-	structuredErr := sonic.Unmarshal(responseBody, response)
+	structuredErr := schemas.Unmarshal(responseBody, response)
 	if structuredErr != nil {
 		// JSON parsing failed - check if it's an HTML response (expensive operation)
 		if IsHTMLResponse(nil, responseBody) {

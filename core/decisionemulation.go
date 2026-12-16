@@ -6,7 +6,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/providers/cohere"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	schemas "github.com/maximhq/bifrost/core/schemas"
@@ -253,5 +252,5 @@ func extractDecisionToolArguments(resp *schemas.BifrostResponsesResponse) (strin
 // isJSONObject reports whether s parses as a JSON object.
 func isJSONObject(s string) bool {
 	var obj map[string]interface{}
-	return sonic.Unmarshal([]byte(s), &obj) == nil
+	return schemas.Unmarshal([]byte(s), &obj) == nil
 }

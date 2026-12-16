@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/bytedance/sonic"
-
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/valyala/fasthttp"
@@ -14,7 +12,7 @@ import (
 // opencodeErrorBody is the JSON envelope returned by Opencode Zen/Go API errors.
 // Format: {"type": "error", "error": {"type": "...", "message": "..."}}
 type opencodeErrorBody struct {
-	Type  string            `json:"type"`
+	Type  string             `json:"type"`
 	Error opencodeErrorInner `json:"error"`
 }
 
@@ -43,7 +41,7 @@ func parseOpencodeError(resp *fasthttp.Response) *schemas.BifrostError {
 	// Then overlay Opencode-specific error details from the body.
 	if body := resp.Body(); len(body) > 0 {
 		var parsed opencodeErrorBody
-		if err := sonic.Unmarshal(body, &parsed); err == nil && parsed.Type == "error" {
+		if err := schemas.Unmarshal(body, &parsed); err == nil && parsed.Type == "error" {
 			if parsed.Error.Message != "" {
 				bifrostErr.Error.Message = parsed.Error.Message
 			}

@@ -18,7 +18,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	"github.com/google/uuid"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -199,7 +198,7 @@ func (h *OAuth2IssuanceHandler) handleRegister(ctx *fasthttp.RequestCtx) {
 	}
 
 	var req dcrRequest
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 		sendOAuthError(ctx, fasthttp.StatusBadRequest, "invalid_request", "malformed request body")
 		return
 	}
@@ -226,7 +225,7 @@ func (h *OAuth2IssuanceHandler) handleRegister(ctx *fasthttp.RequestCtx) {
 
 	ctx.SetStatusCode(fasthttp.StatusCreated)
 	ctx.SetContentType("application/json")
-	data, err := sonic.Marshal(map[string]any{
+	data, err := schemas.Marshal(map[string]any{
 		"client_id":                  clientID,
 		"client_id_issued_at":        client.CreatedAt.Unix(),
 		"grant_types":                grantTypes,
@@ -739,7 +738,7 @@ func sendTokenResponse(ctx *fasthttp.RequestCtx, accessToken, refreshToken, scop
 	if refreshToken != "" {
 		body["refresh_token"] = refreshToken
 	}
-	data, err := sonic.Marshal(body)
+	data, err := schemas.Marshal(body)
 	if err != nil {
 		sendOAuthError(ctx, fasthttp.StatusInternalServerError, "server_error", "failed to marshal token response")
 		return
@@ -935,7 +934,7 @@ func parseRSAPrivateKeyPEM(pemStr string) (*rsa.PrivateKey, error) {
 func sendOAuthError(ctx *fasthttp.RequestCtx, statusCode int, errCode, description string) {
 	ctx.SetStatusCode(statusCode)
 	ctx.SetContentType("application/json")
-	data, err := sonic.Marshal(map[string]string{
+	data, err := schemas.Marshal(map[string]string{
 		"error":             errCode,
 		"error_description": description,
 	})

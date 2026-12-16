@@ -14,7 +14,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/providers/openai"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -458,7 +457,7 @@ func CreateOpenAIRouteConfigs(pathPrefix string, handlerStore lib.HandlerStore) 
 				// would mean "no error, parsing done" but body wasn't parsed.
 				rawBody := ctx.Request.Body()
 				if len(rawBody) > 0 {
-					return sonic.Unmarshal(rawBody, req)
+					return schemas.Unmarshal(rawBody, req)
 				}
 				return nil
 			}
@@ -3806,7 +3805,7 @@ func parseOpenAIVideoEditRequest(ctx *fasthttp.RequestCtx, req interface{}) erro
 		if len(rawBody) == 0 {
 			return errors.New("request body is required")
 		}
-		if err := sonic.Unmarshal(rawBody, videoEditReq); err != nil {
+		if err := schemas.Unmarshal(rawBody, videoEditReq); err != nil {
 			return err
 		}
 		if videoEditReq.Prompt == "" {

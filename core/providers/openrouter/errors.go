@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/providers/openai"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -39,7 +38,7 @@ func parseOpenRouterError(resp *fasthttp.Response) *schemas.BifrostError {
 		return bifrostErr
 	}
 	var envelope openRouterErrorEnvelope
-	if sonic.Unmarshal(body, &envelope) != nil || envelope.Error.Metadata == nil {
+	if schemas.Unmarshal(body, &envelope) != nil || envelope.Error.Metadata == nil {
 		return bifrostErr
 	}
 	inner := upstreamErrorMessage(envelope.Error.Metadata.Raw, 0)
@@ -76,7 +75,7 @@ func upstreamErrorMessage(raw json.RawMessage, depth int) string {
 	}
 	if trimmed[0] == '"' {
 		var text string
-		if sonic.Unmarshal(raw, &text) != nil {
+		if schemas.Unmarshal(raw, &text) != nil {
 			return ""
 		}
 		text = strings.TrimSpace(text)
@@ -94,7 +93,7 @@ func upstreamErrorMessage(raw json.RawMessage, depth int) string {
 		Message string          `json:"message"`
 		Error   json.RawMessage `json:"error"`
 	}
-	if sonic.Unmarshal(raw, &object) != nil {
+	if schemas.Unmarshal(raw, &object) != nil {
 		return ""
 	}
 	if nested := upstreamErrorMessage(object.Error, depth+1); nested != "" {

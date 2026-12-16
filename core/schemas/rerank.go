@@ -1,7 +1,5 @@
 package schemas
 
-import "github.com/bytedance/sonic"
-
 // RerankDocument represents a document to be reranked.
 //
 // Text carries prose content. Data carries a structured body for providers that rank JSON
@@ -27,13 +25,13 @@ type rerankDocumentFields struct {
 // `documents: ["a", "b"]`, so the canonical route accepts that form and normalizes it.
 func (d *RerankDocument) UnmarshalJSON(data []byte) error {
 	var text string
-	if err := sonic.Unmarshal(data, &text); err == nil {
+	if err := Unmarshal(data, &text); err == nil {
 		*d = RerankDocument{Text: text}
 		return nil
 	}
 
 	var fields rerankDocumentFields
-	if err := sonic.Unmarshal(data, &fields); err != nil {
+	if err := Unmarshal(data, &fields); err != nil {
 		return err
 	}
 	*d = RerankDocument(fields)

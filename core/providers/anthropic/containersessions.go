@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/schemas"
 )
 
@@ -32,7 +31,7 @@ func isBillableAnthropicContainer(reqBody []byte, containerID string) bool {
 			Type string `json:"type"`
 		} `json:"tools"`
 	}
-	if err := sonic.Unmarshal(reqBody, &req); err != nil {
+	if err := schemas.Unmarshal(reqBody, &req); err != nil {
 		return false
 	}
 	for i := range req.Tools {
@@ -58,13 +57,13 @@ func anthropicRequestContainerID(raw json.RawMessage) string {
 		return ""
 	}
 	var id string
-	if sonic.Unmarshal(raw, &id) == nil {
+	if schemas.Unmarshal(raw, &id) == nil {
 		return id
 	}
 	var obj struct {
 		ID string `json:"id"`
 	}
-	if sonic.Unmarshal(raw, &obj) == nil {
+	if schemas.Unmarshal(raw, &obj) == nil {
 		return obj.ID
 	}
 	return ""

@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/providers/anthropic"
 	"github.com/maximhq/bifrost/core/providers/gemini"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
@@ -102,7 +101,7 @@ func assembleOpenAIChatStream(body []byte) (*schemas.BifrostResponse, error) {
 	)
 	err := forEachSSEEvent(body, func(_ string, data []byte) error {
 		var event schemas.BifrostChatResponse
-		if err := sonic.Unmarshal(data, &event); err != nil {
+		if err := schemas.Unmarshal(data, &event); err != nil {
 			return err
 		}
 		if first == nil {
@@ -164,7 +163,7 @@ func assembleOpenAITextStream(body []byte) (*schemas.BifrostResponse, error) {
 	)
 	err := forEachSSEEvent(body, func(_ string, data []byte) error {
 		var event schemas.BifrostTextCompletionResponse
-		if err := sonic.Unmarshal(data, &event); err != nil {
+		if err := schemas.Unmarshal(data, &event); err != nil {
 			return err
 		}
 		if first == nil {
@@ -219,7 +218,7 @@ type responsesEventDecoder func(eventType string, data []byte) ([]*schemas.Bifro
 
 func decodeOpenAIResponsesEvent(_ string, data []byte) ([]*schemas.BifrostResponsesStreamResponse, error) {
 	var event schemas.BifrostResponsesStreamResponse
-	if err := sonic.Unmarshal(data, &event); err != nil {
+	if err := schemas.Unmarshal(data, &event); err != nil {
 		return nil, err
 	}
 	return []*schemas.BifrostResponsesStreamResponse{&event}, nil
@@ -290,7 +289,7 @@ func assembleAnthropicStream(body []byte) (*schemas.BifrostResponse, error) {
 	sequence := 0
 	return assembleResponsesStream(body, func(_ string, data []byte) ([]*schemas.BifrostResponsesStreamResponse, error) {
 		var event anthropic.AnthropicStreamEvent
-		if err := sonic.Unmarshal(data, &event); err != nil {
+		if err := schemas.Unmarshal(data, &event); err != nil {
 			return nil, err
 		}
 		events, bifrostErr, _ := event.ToBifrostResponsesStream(ctx, sequence, state)
@@ -324,7 +323,7 @@ func assembleGeminiStream(body []byte) (*schemas.BifrostResponse, error) {
 
 	return assembleResponsesStream(body, func(_ string, data []byte) ([]*schemas.BifrostResponsesStreamResponse, error) {
 		var chunk gemini.GenerateContentResponse
-		if err := sonic.Unmarshal(data, &chunk); err != nil {
+		if err := schemas.Unmarshal(data, &chunk); err != nil {
 			return nil, err
 		}
 		return convert(&chunk)
@@ -353,7 +352,7 @@ func assembleGeminiJSONArray(body []byte, convert func(*gemini.GenerateContentRe
 			return finish(err)
 		}
 		var chunk gemini.GenerateContentResponse
-		if err := sonic.Unmarshal(element, &chunk); err != nil {
+		if err := schemas.Unmarshal(element, &chunk); err != nil {
 			return finish(err)
 		}
 		events, err := convert(&chunk)

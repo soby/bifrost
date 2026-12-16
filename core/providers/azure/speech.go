@@ -19,7 +19,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	schemas "github.com/maximhq/bifrost/core/schemas"
 	"github.com/valyala/fasthttp"
@@ -260,7 +259,7 @@ func azureSpeechExtraList(value interface{}) []string {
 		// A JSON list such as channels=[0,1] arrives as a string from a multipart form.
 		if trimmed := strings.TrimSpace(v); strings.HasPrefix(trimmed, "[") {
 			var list []interface{}
-			if err := sonic.UnmarshalString(trimmed, &list); err == nil {
+			if err := schemas.UnmarshalString(trimmed, &list); err == nil {
 				return azureSpeechExtraList(list)
 			}
 		}
@@ -433,7 +432,7 @@ func (provider *AzureProvider) listSpeechVoices(ctx *schemas.BifrostContext, key
 		return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseDecode, err)
 	}
 	var voices []AzureSpeechVoice
-	if err := sonic.Unmarshal(body, &voices); err != nil {
+	if err := schemas.Unmarshal(body, &voices); err != nil {
 		return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 	}
 	return voices, nil
@@ -753,7 +752,7 @@ func (provider *AzureProvider) speechTranscription(ctx *schemas.BifrostContext, 
 	}
 	var azureResponse AzureSpeechTranscriptionResponse
 	pt, ph := providerUtils.StartResponseParseSpan(ctx)
-	err = sonic.Unmarshal(responseBody, &azureResponse)
+	err = schemas.Unmarshal(responseBody, &azureResponse)
 	if pt != nil {
 		if err != nil {
 			pt.EndSpan(ph, schemas.SpanStatusError, "response parse failed")
@@ -776,7 +775,7 @@ func (provider *AzureProvider) speechTranscription(ctx *schemas.BifrostContext, 
 	}
 	if sendBackRawResponse {
 		var rawResponse interface{}
-		if err := sonic.Unmarshal(responseBody, &rawResponse); err == nil {
+		if err := schemas.Unmarshal(responseBody, &rawResponse); err == nil {
 			response.ExtraFields.RawResponse = rawResponse
 		}
 	}
@@ -1094,7 +1093,7 @@ func (provider *AzureProvider) speechShortAudioTranscription(ctx *schemas.Bifros
 		return nil, providerUtils.SetErrorLatency(providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseDecode, err), latency)
 	}
 	var azureResponse AzureSpeechShortAudioResponse
-	if err := sonic.Unmarshal(responseBody, &azureResponse); err != nil {
+	if err := schemas.Unmarshal(responseBody, &azureResponse); err != nil {
 		return nil, providerUtils.SetErrorLatency(providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err), latency)
 	}
 
@@ -1111,7 +1110,7 @@ func (provider *AzureProvider) speechShortAudioTranscription(ctx *schemas.Bifros
 	}
 	if sendBackRawResponse {
 		var rawResponse interface{}
-		if err := sonic.Unmarshal(responseBody, &rawResponse); err == nil {
+		if err := schemas.Unmarshal(responseBody, &rawResponse); err == nil {
 			response.ExtraFields.RawResponse = rawResponse
 		}
 	}

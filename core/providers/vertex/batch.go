@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/providers/anthropic"
 	"github.com/maximhq/bifrost/core/providers/gemini"
 	"github.com/maximhq/bifrost/core/providers/openai"
@@ -142,7 +141,7 @@ func vertexBatchJobToBifrost(job *VertexBatchPredictionJob) schemas.BifrostBatch
 func parseVertexJobAPIError(resp *fasthttp.Response, op string) *schemas.BifrostError {
 	statusCode := resp.StatusCode()
 	var apiErr gcsErrorBody
-	_ = sonic.Unmarshal(resp.Body(), &apiErr)
+	_ = schemas.Unmarshal(resp.Body(), &apiErr)
 	msg := apiErr.Error.Message
 	if msg == "" {
 		msg = fmt.Sprintf("Vertex %s failed with HTTP %d", op, statusCode)
@@ -252,7 +251,7 @@ func vertexConvertRequestsToJSONL(ctx *schemas.BifrostContext, requests []schema
 				return nil, fmt.Errorf("failed to marshal batch request item %d (custom_id %q): %w", i, item.CustomID, err)
 			}
 			converted := map[string]interface{}{}
-			if err := sonic.Unmarshal(reqBytes, &converted); err != nil {
+			if err := schemas.Unmarshal(reqBytes, &converted); err != nil {
 				return nil, fmt.Errorf("failed to unmarshal batch request item %d (custom_id %q): %w", i, item.CustomID, err)
 			}
 			body = converted
@@ -291,12 +290,12 @@ func vertexConvertRequestsToJSONL(ctx *schemas.BifrostContext, requests []schema
 // and anthropic_version ensured.
 func vertexAnthropicBatchInstance(ctx *schemas.BifrostContext, body map[string]interface{}, model string) (map[string]interface{}, error) {
 	if bodyLooksLikeOpenAIChat(body) {
-		reqBytes, err := sonic.Marshal(body)
+		reqBytes, err := schemas.Marshal(body)
 		if err != nil {
 			return nil, err
 		}
 		var oaiReq openai.OpenAIChatRequest
-		if err := sonic.Unmarshal(reqBytes, &oaiReq); err != nil {
+		if err := schemas.Unmarshal(reqBytes, &oaiReq); err != nil {
 			return nil, err
 		}
 		bifrostReq := oaiReq.ToBifrostChatRequest(ctx)
@@ -325,7 +324,7 @@ func vertexAnthropicBatchInstance(ctx *schemas.BifrostContext, body map[string]i
 			return nil, fmt.Errorf("anthropic request build produced an empty body")
 		}
 		out := map[string]interface{}{}
-		if err := sonic.Unmarshal(anthropicBytes, &out); err != nil {
+		if err := schemas.Unmarshal(anthropicBytes, &out); err != nil {
 			return nil, err
 		}
 		return out, nil

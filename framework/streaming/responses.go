@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/maximhq/bifrost/framework/modelcatalog"
@@ -1230,7 +1229,7 @@ func (a *Accumulator) processResponsesStreamingResponse(ctx *schemas.BifrostCont
 	if bifrostErr != nil {
 		chunk.FinishReason = bifrost.Ptr("error")
 		if bifrostErr.ExtraFields.RawResponse != nil {
-			if rawBytes, marshalErr := sonic.Marshal(bifrostErr.ExtraFields.RawResponse); marshalErr == nil {
+			if rawBytes, marshalErr := schemas.Marshal(bifrostErr.ExtraFields.RawResponse); marshalErr == nil {
 				chunk.RawResponse = bifrost.Ptr(string(rawBytes))
 			}
 		}

@@ -3,7 +3,6 @@ package integrations
 import (
 	"strings"
 
-	"github.com/bytedance/sonic"
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/maximhq/bifrost/transports/v2/bifrost-http/lib"
@@ -102,7 +101,7 @@ func normalizePydanticResponsesRawStreamChunk(raw interface{}) interface{} {
 	}
 
 	var chunk map[string]interface{}
-	if err := sonic.UnmarshalString(rawString, &chunk); err != nil {
+	if err := schemas.UnmarshalString(rawString, &chunk); err != nil {
 		return raw
 	}
 
@@ -126,7 +125,7 @@ func normalizePydanticResponsesRawStreamChunk(raw interface{}) interface{} {
 		return raw
 	}
 
-	normalized, err := sonic.MarshalString(chunk)
+	normalized, err := schemas.MarshalString(chunk)
 	if err != nil {
 		return raw
 	}

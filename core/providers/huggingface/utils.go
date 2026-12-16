@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	schemas "github.com/maximhq/bifrost/core/schemas"
 	"github.com/valyala/fasthttp"
@@ -263,7 +262,7 @@ func (provider *HuggingFaceProvider) getModelInferenceProviderMapping(ctx contex
 	}
 
 	var mappingResp HuggingFaceInferenceProviderMappingResponse
-	if err := sonic.Unmarshal(body, &mappingResp); err != nil {
+	if err := schemas.Unmarshal(body, &mappingResp); err != nil {
 		return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseDecode, err)
 	}
 

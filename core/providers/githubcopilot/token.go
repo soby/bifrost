@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/providers/utils/tokencache"
 	schemas "github.com/maximhq/bifrost/core/schemas"
@@ -166,7 +165,7 @@ func lookupPATHost(ctx context.Context, client *fasthttp.Client, userURL, pat st
 	}
 
 	var parsed copilotUserResponse
-	if err := sonic.Unmarshal(resp.Body(), &parsed); err != nil {
+	if err := schemas.Unmarshal(resp.Body(), &parsed); err != nil {
 		return "", providerUtils.NewProviderAPIError(
 			"github copilot: could not parse GitHub's Copilot seat response", err, resp.StatusCode(), nil, nil)
 	}
@@ -286,7 +285,7 @@ func exchangeCopilotToken(
 	}
 
 	var parsed copilotTokenResponse
-	if err := sonic.Unmarshal(resp.Body(), &parsed); err != nil {
+	if err := schemas.Unmarshal(resp.Body(), &parsed); err != nil {
 		return nil, providerUtils.NewProviderAPIError(
 			"github copilot: could not parse GitHub's Copilot token response", err,
 			resp.StatusCode(), nil, nil)
@@ -408,7 +407,7 @@ func blockingError(message string, statusCode int) *schemas.BifrostError {
 // githubMessage pulls GitHub's own error text out of a response body.
 func githubMessage(body []byte) string {
 	var parsed githubErrorBody
-	if err := sonic.Unmarshal(body, &parsed); err == nil && parsed.Message != "" {
+	if err := schemas.Unmarshal(body, &parsed); err == nil && parsed.Message != "" {
 		return parsed.Message
 	}
 	return "(no detail)"

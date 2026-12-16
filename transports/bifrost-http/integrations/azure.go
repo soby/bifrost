@@ -8,7 +8,6 @@ import (
 	"io"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/providers/azure"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -192,7 +191,7 @@ func parseAzureSpeechFastTranscriptionRequest(ctx *fasthttp.RequestCtx, req inte
 	}
 	transcriptionReq.Filename = fileHeaders[0].Filename
 	if definition := form.Value["definition"]; len(definition) > 0 && definition[0] != "" {
-		if err := sonic.Unmarshal([]byte(definition[0]), &transcriptionReq.Definition); err != nil {
+		if err := schemas.Unmarshal([]byte(definition[0]), &transcriptionReq.Definition); err != nil {
 			return fmt.Errorf("invalid definition: %w", err)
 		}
 	}

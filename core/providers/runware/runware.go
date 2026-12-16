@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
 	"github.com/maximhq/bifrost/core/providers/openai"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
@@ -112,7 +111,7 @@ func (provider *RunwareProvider) listModelsByKey(ctx *schemas.BifrostContext, ke
 		}
 
 		var searchResponse RunwareModelSearchResponse
-		if err := sonic.Unmarshal(respBody, &searchResponse); err != nil {
+		if err := schemas.Unmarshal(respBody, &searchResponse); err != nil {
 			return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 		}
 		if len(searchResponse.Data) == 0 {

@@ -1,9 +1,8 @@
 package elevenlabs
 
 import (
+	"github.com/maximhq/bifrost/core/schemas"
 	"strings"
-
-	"github.com/bytedance/sonic"
 )
 
 // SPEECH TYPES
@@ -217,7 +216,7 @@ func (d *ElevenlabsErrorDetail) UnmarshalJSON(data []byte) error {
 	trimmed := strings.TrimSpace(string(data))
 	if len(trimmed) > 0 && trimmed[0] == '[' {
 		var validationErrors []ElevenlabsValidationError
-		if err := sonic.Unmarshal(data, &validationErrors); err != nil {
+		if err := schemas.Unmarshal(data, &validationErrors); err != nil {
 			return err
 		}
 		d.ValidationErrors = validationErrors
@@ -240,7 +239,7 @@ func (d *ElevenlabsErrorDetail) UnmarshalJSON(data []byte) error {
 		Status  *string  `json:"status,omitempty"`
 		Msg     *string  `json:"msg,omitempty"` // Some APIs use "msg" instead of "message"
 	}
-	if err := sonic.Unmarshal(data, &obj); err != nil {
+	if err := schemas.Unmarshal(data, &obj); err != nil {
 		return err
 	}
 

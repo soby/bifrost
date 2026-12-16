@@ -6,7 +6,6 @@ import (
 	"os"
 	"testing"
 
-	"github.com/bytedance/sonic"
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/providers/anthropic"
 	"github.com/maximhq/bifrost/core/providers/gemini"
@@ -51,7 +50,7 @@ func buildPassthroughChatReq(t *testing.T, provider schemas.ModelProvider, model
 		if stream {
 			nativeReq.Stream = bifrost.Ptr(true)
 		}
-		body, err := sonic.Marshal(nativeReq)
+		body, err := schemas.Marshal(nativeReq)
 		if err != nil {
 			t.Fatalf("openai: failed to marshal passthrough chat request: %v", err)
 		}
@@ -62,7 +61,7 @@ func buildPassthroughChatReq(t *testing.T, provider schemas.ModelProvider, model
 		if stream {
 			nativeReq.Stream = bifrost.Ptr(true)
 		}
-		body, err := sonic.Marshal(nativeReq)
+		body, err := schemas.Marshal(nativeReq)
 		if err != nil {
 			t.Fatalf("azure: failed to marshal passthrough chat request: %v", err)
 		}
@@ -80,7 +79,7 @@ func buildPassthroughChatReq(t *testing.T, provider schemas.ModelProvider, model
 		if stream {
 			nativeReq.Stream = bifrost.Ptr(true)
 		}
-		body, err := sonic.Marshal(nativeReq)
+		body, err := schemas.Marshal(nativeReq)
 		if err != nil {
 			t.Fatalf("anthropic: failed to marshal passthrough chat request: %v", err)
 		}
@@ -91,7 +90,7 @@ func buildPassthroughChatReq(t *testing.T, provider schemas.ModelProvider, model
 		if err != nil {
 			return passthroughChatReq{}, false
 		}
-		body, err := sonic.Marshal(nativeReq)
+		body, err := schemas.Marshal(nativeReq)
 		if err != nil {
 			t.Fatalf("gemini: failed to marshal passthrough chat request: %v", err)
 		}
