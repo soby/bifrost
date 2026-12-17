@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/providers/openai"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	schemas "github.com/maximhq/bifrost/core/schemas"
@@ -324,7 +323,7 @@ func mistralChatStreamResponseHandler(responseBody []byte, response *schemas.Bif
 }
 
 func normalizeMistralStreamContent(body []byte) ([]byte, error) {
-	if !sonic.Valid(body) {
+	if !schemas.Valid(body) {
 		return nil, errors.New("invalid mistral stream response JSON")
 	}
 	choices := providerUtils.GetJSONField(body, "choices")
@@ -536,7 +535,7 @@ func (provider *MistralProvider) Transcription(ctx *schemas.BifrostContext, key 
 	// Parse Mistral's transcription response
 	var mistralResponse MistralTranscriptionResponse
 	pt, ph := providerUtils.StartResponseParseSpan(ctx)
-	umErr := sonic.Unmarshal(copiedResponseBody, &mistralResponse)
+	umErr := schemas.Unmarshal(copiedResponseBody, &mistralResponse)
 	if pt != nil {
 		if umErr != nil {
 			pt.EndSpan(ph, schemas.SpanStatusError, umErr.Error())
@@ -577,7 +576,7 @@ func (provider *MistralProvider) Transcription(ctx *schemas.BifrostContext, key 
 	// Set raw response if enabled
 	if providerUtils.ShouldSendBackRawResponse(ctx, provider.sendBackRawResponse) {
 		var rawResponse interface{}
-		if err := sonic.Unmarshal(copiedResponseBody, &rawResponse); err == nil {
+		if err := schemas.Unmarshal(copiedResponseBody, &rawResponse); err == nil {
 			response.ExtraFields.RawResponse = rawResponse
 		}
 	}
@@ -777,11 +776,11 @@ func (provider *MistralProvider) processTranscriptionStreamEvent(
 		return
 	}
 
-	// Quick check for error field (allocation-free using sonic.GetFromString)
-	if errorNode, _ := sonic.GetFromString(jsonData, "error"); errorNode.Exists() {
+	// Quick check for error field via schemas.HasFieldFromString
+	if schemas.HasFieldFromString(jsonData, "error") {
 		// Only unmarshal when we know there's an error
 		var bifrostErr schemas.BifrostError
-		if err := sonic.UnmarshalString(jsonData, &bifrostErr); err == nil {
+		if err := schemas.UnmarshalString(jsonData, &bifrostErr); err == nil {
 			if bifrostErr.Error != nil && bifrostErr.Error.Message != "" {
 				ctx.SetValue(schemas.BifrostContextKeyStreamEndIndicator, true)
 				providerUtils.ProcessAndSendBifrostError(ctx, postHookRunner, &bifrostErr, responseChan, provider.logger, postHookSpanFinalizer)
@@ -793,7 +792,7 @@ func (provider *MistralProvider) processTranscriptionStreamEvent(
 	// Parse the event data. Timed as the "response-parse" stream phase (per-event JSON decode).
 	var eventData MistralTranscriptionStreamData
 	parseStart := time.Now()
-	umErr := sonic.UnmarshalString(jsonData, &eventData)
+	umErr := schemas.UnmarshalString(jsonData, &eventData)
 	schemas.AddStreamParse(ctx, time.Since(parseStart))
 	if umErr != nil {
 		provider.logger.Warn("Failed to parse stream event data: %v", umErr)
@@ -856,7 +855,7 @@ func (provider *MistralProvider) OCR(ctx *schemas.BifrostContext, key schemas.Ke
 	}
 
 	// Marshal request body
-	requestBody, err := sonic.Marshal(mistralReq)
+	requestBody, err := schemas.Marshal(mistralReq)
 	if err != nil {
 		return nil, providerUtils.NewBifrostOperationError(schemas.ErrProviderRequestMarshal, err)
 	}
@@ -924,7 +923,7 @@ func (provider *MistralProvider) OCR(ctx *schemas.BifrostContext, key schemas.Ke
 
 	// Parse Mistral's OCR response
 	var mistralResponse MistralOCRResponse
-	if err := sonic.Unmarshal(copiedResponseBody, &mistralResponse); err != nil {
+	if err := schemas.Unmarshal(copiedResponseBody, &mistralResponse); err != nil {
 		if providerUtils.IsHTMLResponse(resp, copiedResponseBody) {
 			return nil, providerUtils.EnrichError(ctx, &schemas.BifrostError{
 				IsBifrostError: false,
@@ -954,7 +953,7 @@ func (provider *MistralProvider) OCR(ctx *schemas.BifrostContext, key schemas.Ke
 	// Set raw response if enabled
 	if providerUtils.ShouldSendBackRawResponse(ctx, provider.sendBackRawResponse) {
 		var rawResponse any
-		if err := sonic.Unmarshal(copiedResponseBody, &rawResponse); err == nil {
+		if err := schemas.Unmarshal(copiedResponseBody, &rawResponse); err == nil {
 			response.ExtraFields.RawResponse = rawResponse
 		}
 	}

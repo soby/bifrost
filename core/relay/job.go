@@ -5,7 +5,6 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
 )
@@ -35,7 +34,7 @@ func ParseJobSnapshot(params string) (*JobSnapshot, error) {
 		return nil, errors.New("relay job has no params")
 	}
 	var snap JobSnapshot
-	if err := sonic.Unmarshal([]byte(params), &snap); err != nil {
+	if err := schemas.Unmarshal([]byte(params), &snap); err != nil {
 		return nil, err
 	}
 	if snap.Job.StatusPath == "" || snap.Job.Poll.Path == "" {

@@ -455,7 +455,7 @@ func TestExtractExtraParamsInvalidValuesMatchDecoder(t *testing.T) {
 					want := map[string]any{"valid_extra": "keep"}
 					if field == "extra" {
 						var value any
-						if extraParamsJSON.Unmarshal(raw[field], &value) == nil {
+						if schemas.UnmarshalUseNumber(raw[field], &value) == nil {
 							want[field] = value
 						}
 					}

@@ -15,7 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/providers/openai"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	schemas "github.com/maximhq/bifrost/core/schemas"
@@ -656,7 +655,7 @@ func (provider *MiniMaxProvider) Speech(ctx *schemas.BifrostContext, key schemas
 	}
 
 	var minimaxResp MiniMaxSpeechResponse
-	if err := sonic.Unmarshal(body, &minimaxResp); err != nil {
+	if err := schemas.Unmarshal(body, &minimaxResp); err != nil {
 		return nil, providerUtils.EnrichError(ctx, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err), jsonData, body, sendBackRawRequest, sendBackRawResponse, latency)
 	}
 	bifrostResp, bifrostErr := ToBifrostSpeechResponse(&minimaxResp)
@@ -695,7 +694,7 @@ func (provider *MiniMaxProvider) SpeechStream(ctx *schemas.BifrostContext, postH
 	return provider.streamMiniMaxSSE(ctx, postHookRunner, postHookSpanFinalizer, key, "/v1/t2a_v2", "application/json", nil, jsonData, jsonData,
 		func(data []byte, ef schemas.BifrostResponseExtraFields) (*schemas.BifrostResponse, bool, *schemas.BifrostError) {
 			var chunk MiniMaxSpeechResponse
-			if err := sonic.Unmarshal(data, &chunk); err != nil {
+			if err := schemas.Unmarshal(data, &chunk); err != nil {
 				return nil, false, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 			}
 			if bifrostErr := miniMaxBaseRespError(chunk.BaseResp); bifrostErr != nil {
@@ -746,7 +745,7 @@ func (provider *MiniMaxProvider) Transcription(ctx *schemas.BifrostContext, key 
 		bifrostResp = &schemas.BifrostTranscriptionResponse{Text: string(respBody), ResponseFormat: schemas.Ptr(minimaxReq.ResponseFormat)}
 	} else {
 		var minimaxResp MiniMaxTranscriptionResponse
-		if err := sonic.Unmarshal(respBody, &minimaxResp); err != nil {
+		if err := schemas.Unmarshal(respBody, &minimaxResp); err != nil {
 			return nil, providerUtils.EnrichError(ctx, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err), nil, respBody, false, sendBackRawResponse, latency)
 		}
 		bifrostResp = ToBifrostTranscriptionResponse(&minimaxResp, minimaxReq.TimestampLevel)
@@ -782,7 +781,7 @@ func (provider *MiniMaxProvider) TranscriptionStream(ctx *schemas.BifrostContext
 				return nil, true, bifrostErr
 			}
 			var event MiniMaxTranscriptionStreamEvent
-			if err := sonic.Unmarshal(data, &event); err != nil {
+			if err := schemas.Unmarshal(data, &event); err != nil {
 				return nil, false, providerUtils.NewBifrostOperationError(schemas.ErrProviderResponseUnmarshal, err)
 			}
 			text.WriteString(event.Delta)

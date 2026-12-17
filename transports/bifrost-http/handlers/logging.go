@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	"github.com/google/uuid"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -484,7 +483,7 @@ func (h *LoggingHandler) listUserAgentMappings(ctx *fasthttp.RequestCtx) {
 // createUserAgentMapping validates and creates a client identification mapping.
 func (h *LoggingHandler) createUserAgentMapping(ctx *fasthttp.RequestCtx) {
 	var mapping logstore.UserAgentMapping
-	if err := sonic.Unmarshal(ctx.PostBody(), &mapping); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &mapping); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, fmt.Sprintf("invalid request format: %v", err))
 		return
 	}
@@ -511,7 +510,7 @@ func (h *LoggingHandler) updateUserAgentMapping(ctx *fasthttp.RequestCtx) {
 		return
 	}
 	var mapping logstore.UserAgentMapping
-	if err := sonic.Unmarshal(ctx.PostBody(), &mapping); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &mapping); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, fmt.Sprintf("invalid request format: %v", err))
 		return
 	}
@@ -2644,7 +2643,7 @@ func (h *LoggingHandler) deleteLogs(ctx *fasthttp.RequestCtx) {
 	var req struct {
 		IDs []string `json:"ids"`
 	}
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid JSON")
 		return
 	}
@@ -2680,7 +2679,7 @@ func (h *LoggingHandler) recalculateLogCosts(ctx *fasthttp.RequestCtx) {
 	var payload recalculateCostRequest
 	body := ctx.PostBody()
 	if len(body) > 0 {
-		if err := sonic.Unmarshal(body, &payload); err != nil {
+		if err := schemas.Unmarshal(body, &payload); err != nil {
 			SendError(ctx, fasthttp.StatusBadRequest, "Invalid JSON")
 			return
 		}
@@ -2877,7 +2876,7 @@ func recalcJobStatusFromRow(job *tables.TableSidekiqJob) recalcJobStatus {
 	}
 	if job.Metadata != "" {
 		var meta logging.CostRecalcJobMeta
-		if err := sonic.Unmarshal([]byte(job.Metadata), &meta); err == nil {
+		if err := schemas.Unmarshal([]byte(job.Metadata), &meta); err == nil {
 			status.Total = meta.Total
 			status.Processed = meta.Processed
 			status.Updated = meta.Updated
@@ -2997,7 +2996,7 @@ func parseStringArrayParam(s string) []string {
 	}
 	if trimmed := strings.TrimSpace(s); strings.HasPrefix(trimmed, "[") {
 		var values []string
-		if err := sonic.Unmarshal([]byte(trimmed), &values); err == nil {
+		if err := schemas.Unmarshal([]byte(trimmed), &values); err == nil {
 			result := make([]string, 0, len(values))
 			for _, v := range values {
 				if t := strings.TrimSpace(v); t != "" {
@@ -3044,7 +3043,7 @@ func parseMetadataFilters(ctx *fasthttp.RequestCtx, filters *logstore.SearchFilt
 func parseMetadataFilterValues(raw string) []string {
 	if trimmed := strings.TrimSpace(raw); strings.HasPrefix(trimmed, "[") {
 		var values []string
-		if err := sonic.UnmarshalString(trimmed, &values); err == nil {
+		if err := schemas.UnmarshalString(trimmed, &values); err == nil {
 			out := values[:0]
 			for _, v := range values {
 				if v != "" {
@@ -3550,7 +3549,7 @@ func (h *LoggingHandler) deleteMCPLogs(ctx *fasthttp.RequestCtx) {
 	var req struct {
 		IDs []string `json:"ids"`
 	}
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid JSON")
 		return
 	}

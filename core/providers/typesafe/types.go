@@ -3,8 +3,8 @@ package typesafe
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/maximhq/bifrost/core/schemas"
 
-	"github.com/bytedance/sonic"
 	"github.com/tidwall/gjson"
 )
 
@@ -32,7 +32,7 @@ func (q *TypesafeQuestion) UnmarshalJSON(data []byte) error {
 		alias
 		Kind string `json:"kind"`
 	}
-	if err := sonic.Unmarshal(data, &decoded); err != nil {
+	if err := schemas.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
 	*q = TypesafeQuestion(decoded.alias)
@@ -76,7 +76,7 @@ var typesafeDecisionRequestKnownFields = map[string]bool{
 // they can be forwarded losslessly.
 func (r *TypesafeDecisionRequest) UnmarshalJSON(data []byte) error {
 	type Alias TypesafeDecisionRequest
-	if err := sonic.Unmarshal(data, (*Alias)(r)); err != nil {
+	if err := schemas.Unmarshal(data, (*Alias)(r)); err != nil {
 		return err
 	}
 	r.ExtraParams = nil

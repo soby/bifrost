@@ -11,7 +11,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
 	"github.com/maximhq/bifrost/core/providers/anthropic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
@@ -74,17 +73,17 @@ var bedrockInvokeRequestKnownFields = map[string]bool{
 func (r *BedrockInvokeRequest) UnmarshalJSON(data []byte) error {
 	// Create an alias to avoid infinite recursion
 	type Alias BedrockInvokeRequest
-	aux := &struct {
-		*Alias
+	var aux struct {
+		Alias
 		// Override Messages to use raw JSON for AI21 normalization
 		Messages json.RawMessage `json:"messages,omitempty"`
-	}{
-		Alias: (*Alias)(r),
 	}
+	aux.Alias = Alias(*r)
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*r = BedrockInvokeRequest(aux.Alias)
 
 	// Normalize messages: handle AI21 Jamba where content can be a plain string
 	if len(aux.Messages) > 0 {
@@ -92,7 +91,7 @@ func (r *BedrockInvokeRequest) UnmarshalJSON(data []byte) error {
 
 		// Try standard []BedrockMessage first
 		var standardMsgs []BedrockMessage
-		if err := sonic.Unmarshal(aux.Messages, &standardMsgs); err == nil {
+		if err := schemas.Unmarshal(aux.Messages, &standardMsgs); err == nil {
 			r.Messages = applyMessageContentCacheControl(standardMsgs, aux.Messages)
 		} else {
 			// Try AI21 format where content is a string
@@ -100,17 +99,17 @@ func (r *BedrockInvokeRequest) UnmarshalJSON(data []byte) error {
 				Role    BedrockMessageRole `json:"role"`
 				Content json.RawMessage    `json:"content"`
 			}
-			if err := sonic.Unmarshal(aux.Messages, &rawMsgs); err == nil {
+			if err := schemas.Unmarshal(aux.Messages, &rawMsgs); err == nil {
 				for _, rm := range rawMsgs {
 					msg := BedrockMessage{Role: rm.Role}
 					// Try as string first (AI21 format)
 					var contentStr string
-					if err := sonic.Unmarshal(rm.Content, &contentStr); err == nil {
+					if err := schemas.Unmarshal(rm.Content, &contentStr); err == nil {
 						msg.Content = []BedrockContentBlock{{Text: &contentStr}}
 					} else {
 						// Fall back to standard content blocks
 						var blocks []BedrockContentBlock
-						if err := sonic.Unmarshal(rm.Content, &blocks); err == nil {
+						if err := schemas.Unmarshal(rm.Content, &blocks); err == nil {
 							msg.Content = blocks
 						}
 					}
@@ -128,7 +127,7 @@ func (r *BedrockInvokeRequest) UnmarshalJSON(data []byte) error {
 
 	// Parse raw JSON to extract unknown fields into ExtraParams
 	var rawData map[string]json.RawMessage
-	if err := sonic.Unmarshal(data, &rawData); err != nil {
+	if err := schemas.Unmarshal(data, &rawData); err != nil {
 		return err
 	}
 
@@ -162,7 +161,7 @@ func (r *BedrockInvokeRequest) UnmarshalJSON(data []byte) error {
 // plain-text input is left byte-for-byte equivalent to the previous behavior.
 func (b *BedrockContentBlock) UnmarshalJSON(data []byte) error {
 	type Alias BedrockContentBlock
-	aux := &struct {
+	var aux struct {
 		Type   *string `json:"type,omitempty"`
 		Source *struct {
 			MediaType string `json:"media_type,omitempty"`
@@ -176,14 +175,14 @@ func (b *BedrockContentBlock) UnmarshalJSON(data []byte) error {
 		IsError   *bool           `json:"is_error,omitempty"`
 		Thinking  *string         `json:"thinking,omitempty"`
 		Signature *string         `json:"signature,omitempty"`
-		*Alias
-	}{
-		Alias: (*Alias)(b),
+		Alias
 	}
+	aux.Alias = Alias(*b)
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*b = BedrockContentBlock(aux.Alias)
 
 	if aux.Type == nil {
 		// Already Converse-shaped (or a coincidentally-matching plain-text block).
@@ -288,12 +287,12 @@ func normalizeAnthropicToolResultContent(raw json.RawMessage) ([]BedrockContentB
 	}
 
 	var asString string
-	if err := sonic.Unmarshal(raw, &asString); err == nil {
+	if err := schemas.Unmarshal(raw, &asString); err == nil {
 		return []BedrockContentBlock{{Text: &asString}}, nil
 	}
 
 	var blocks []BedrockContentBlock
-	if err := sonic.Unmarshal(raw, &blocks); err != nil {
+	if err := schemas.Unmarshal(raw, &blocks); err != nil {
 		return nil, err
 	}
 	return blocks, nil
@@ -303,15 +302,15 @@ func normalizeAnthropicToolResultContent(raw json.RawMessage) ([]BedrockContentB
 // without full deserialization, keeping detection logic colocated with conversion methods.
 func DetectInvokeRequestType(body []byte, modelID string) schemas.RequestType {
 	// Messages → chat/responses path
-	if node, _ := sonic.Get(body, "messages"); node.Exists() {
-		if raw, err := node.Raw(); err == nil && raw != "null" && raw != "[]" {
+	if raw, exists, err := schemas.GetRawField(body, "messages"); err == nil && exists {
+		if s := string(raw); s != "null" && s != "[]" {
 			return schemas.ResponsesRequest
 		}
 	}
 
 	// Titan uses "inputText" for both embeddings and text generation.
 	// Use the model ID to disambiguate: embedding models contain "embed".
-	if node, _ := sonic.Get(body, "inputText"); node.Exists() {
+	if schemas.HasField(body, "inputText") {
 		if strings.Contains(strings.ToLower(modelID), "embed") {
 			return schemas.EmbeddingRequest
 		}
@@ -323,8 +322,8 @@ func DetectInvokeRequestType(body []byte, modelID string) schemas.RequestType {
 	// Use model ID to identify embed models, then check for any non-empty payload field.
 	if strings.Contains(strings.ToLower(modelID), "embed") {
 		for _, field := range []string{"texts", "images", "inputs", "inputImage"} {
-			if node, _ := sonic.Get(body, field); node.Exists() {
-				if raw, err := node.Raw(); err == nil && raw != "null" && raw != "[]" {
+			if raw, exists, err := schemas.GetRawField(body, field); err == nil && exists {
+				if s := string(raw); s != "null" && s != "[]" {
 					return schemas.EmbeddingRequest
 				}
 			}
@@ -332,8 +331,9 @@ func DetectInvokeRequestType(body []byte, modelID string) schemas.RequestType {
 	}
 
 	// taskType-based image routing
-	if taskNode, _ := sonic.Get(body, "taskType"); taskNode.Exists() {
-		taskType, _ := taskNode.String()
+	if raw, exists, err := schemas.GetRawField(body, "taskType"); err == nil && exists {
+		var taskType string
+		_ = schemas.Unmarshal(raw, &taskType)
 		switch taskType {
 		case TaskTypeTextImage:
 			return schemas.ImageGenerationRequest
@@ -354,14 +354,14 @@ func DetectInvokeRequestType(body []byte, modelID string) schemas.RequestType {
 
 	// Stability AI: supports both generation (prompt-only) and edit (image+prompt)
 	if isStabilityAIModel(decodedModelID) {
-		if node, _ := sonic.Get(body, "image"); node.Exists() {
+		if schemas.HasField(body, "image") {
 			return schemas.ImageEditRequest
 		}
 		return schemas.ImageGenerationRequest
 	}
 
 	// explicit image field -> edit request
-	if node, _ := sonic.Get(body, "image"); node.Exists() {
+	if schemas.HasField(body, "image") {
 		return schemas.ImageEditRequest
 	}
 
@@ -486,13 +486,13 @@ func extraParamObject(value any) (map[string]interface{}, bool) {
 		return v, v != nil
 	case json.RawMessage:
 		var out map[string]interface{}
-		if err := sonic.Unmarshal(v, &out); err != nil || out == nil {
+		if err := schemas.Unmarshal(v, &out); err != nil || out == nil {
 			return nil, false
 		}
 		return out, true
 	case []byte:
 		var out map[string]interface{}
-		if err := sonic.Unmarshal(v, &out); err != nil || out == nil {
+		if err := schemas.Unmarshal(v, &out); err != nil || out == nil {
 			return nil, false
 		}
 		return out, true
@@ -1221,7 +1221,7 @@ func (r *BedrockInvokeRequest) parseSystemMessages() []BedrockSystemMessage {
 					continue
 				}
 				var msg BedrockSystemMessage
-				if err := sonic.Unmarshal(itemBytes, &msg); err != nil {
+				if err := schemas.Unmarshal(itemBytes, &msg); err != nil {
 					continue
 				}
 				result = append(result, msg)
@@ -1790,7 +1790,7 @@ func toBedrockInvokeAnthropicResponse(resp *schemas.BifrostResponsesResponse, mo
 			var searchInput interface{} = map[string]interface{}{}
 			if ts.Arguments != nil && *ts.Arguments != "" {
 				var parsed interface{}
-				if err := sonic.UnmarshalString(*ts.Arguments, &parsed); err == nil {
+				if err := schemas.UnmarshalString(*ts.Arguments, &parsed); err == nil {
 					searchInput = parsed
 				} else {
 					searchInput = *ts.Arguments
@@ -1830,7 +1830,7 @@ func toBedrockInvokeAnthropicResponse(resp *schemas.BifrostResponsesResponse, mo
 			if item.ResponsesToolMessage.Arguments != nil {
 				// Try to parse arguments as JSON
 				var parsed interface{}
-				if err := sonic.UnmarshalString(*item.ResponsesToolMessage.Arguments, &parsed); err == nil {
+				if err := schemas.UnmarshalString(*item.ResponsesToolMessage.Arguments, &parsed); err == nil {
 					input = parsed
 				} else {
 					input = *item.ResponsesToolMessage.Arguments

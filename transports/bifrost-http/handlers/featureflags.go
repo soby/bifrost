@@ -3,7 +3,6 @@ package handlers
 import (
 	"errors"
 
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/maximhq/bifrost/framework/configstore"
@@ -64,7 +63,7 @@ func (h *FeatureFlagsHandler) updateFlag(ctx *fasthttp.RequestCtx) {
 	}
 
 	var req updateFlagRequest
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 		return
 	}

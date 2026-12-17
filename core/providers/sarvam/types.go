@@ -1,9 +1,8 @@
 package sarvam
 
 import (
+	"github.com/maximhq/bifrost/core/schemas"
 	"strings"
-
-	"github.com/bytedance/sonic"
 )
 
 // SarvamSpeechRequest is the request body for Sarvam's /text-to-speech endpoint.
@@ -99,14 +98,14 @@ func (d *sarvamErrorDetail) UnmarshalJSON(data []byte) error {
 		return nil
 	}
 	var s string
-	if err := sonic.Unmarshal(data, &s); err == nil {
+	if err := schemas.Unmarshal(data, &s); err == nil {
 		d.Message = s
 		return nil
 	}
 	var arr []struct {
 		Msg string `json:"msg"`
 	}
-	if err := sonic.Unmarshal(data, &arr); err == nil {
+	if err := schemas.Unmarshal(data, &arr); err == nil {
 		msgs := make([]string, 0, len(arr))
 		for _, a := range arr {
 			if a.Msg != "" {

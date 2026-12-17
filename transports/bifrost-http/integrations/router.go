@@ -60,7 +60,6 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream"
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/providers/bedrock"
@@ -84,12 +83,10 @@ type StreamingRequest interface {
 	IsStreamingRequested() bool
 }
 
-// extraParamsJSON decodes the extra_params object with numbers as json.Number, so
-// integers beyond 2^53 and decimal literals reach the provider exactly as sent.
-var extraParamsJSON = sonic.Config{UseNumber: true}.Froze()
-
 // decodeWrappedExtraParams returns the "extra_params" object of a request body,
-// or nil when the body has none or does not decode.
+// or nil when the body has none or does not decode. Numbers are decoded as
+// json.Number so integers beyond 2^53 and decimal literals reach the provider
+// exactly as sent.
 func decodeWrappedExtraParams(rawBody []byte) map[string]interface{} {
 	if len(rawBody) == 0 {
 		return nil
@@ -97,7 +94,7 @@ func decodeWrappedExtraParams(rawBody []byte) map[string]interface{} {
 	var wrapper struct {
 		ExtraParams map[string]interface{} `json:"extra_params"`
 	}
-	if err := extraParamsJSON.Unmarshal(rawBody, &wrapper); err != nil {
+	if err := schemas.UnmarshalUseNumber(rawBody, &wrapper); err != nil {
 		return nil
 	}
 	return wrapper.ExtraParams
@@ -424,7 +421,7 @@ func parseJSONRequestBody(rawBody []byte, req interface{}) error {
 	if len(rawBody) == 0 {
 		return nil
 	}
-	if err := sonic.Unmarshal(rawBody, req); err != nil {
+	if err := schemas.Unmarshal(rawBody, req); err != nil {
 		return fmt.Errorf("invalid JSON request body (length %d): %w", len(rawBody), err)
 	}
 	return nil
@@ -2011,7 +2008,7 @@ func (g *GenericRouter) handleAsyncJobResponse(ctx *fasthttp.RequestCtx, bifrost
 		var err schemas.BifrostError
 		// Deserialize the stored BifrostError and send through provider error converter
 		if job.Error != "" {
-			if unmarshalErr := sonic.Unmarshal([]byte(job.Error), &err); unmarshalErr != nil {
+			if unmarshalErr := schemas.Unmarshal([]byte(job.Error), &err); unmarshalErr != nil {
 				// If unmarshal fails, create a basic error with the raw error string
 				err = schemas.BifrostError{
 					Error: &schemas.ErrorField{
@@ -3223,7 +3220,7 @@ func (g *GenericRouter) handleCommittedStreaming(ctx *fasthttp.RequestCtx, bifro
 				}
 			} else {
 				// STANDARD SSE FORMAT: The converter returned an object
-				errorJSON, err := sonic.Marshal(errorResponse)
+				errorJSON, err := schemas.Marshal(errorResponse)
 				if err != nil {
 					// Fallback to basic error if marshaling fails
 					basicError := map[string]interface{}{
@@ -3232,7 +3229,7 @@ func (g *GenericRouter) handleCommittedStreaming(ctx *fasthttp.RequestCtx, bifro
 							"message": "An error occurred while processing your request",
 						},
 					}
-					if errorJSON, err = sonic.Marshal(basicError); err != nil {
+					if errorJSON, err = schemas.Marshal(basicError); err != nil {
 						cancel()
 						return
 					}
@@ -3372,7 +3369,7 @@ func (g *GenericRouter) handleCommittedStreaming(ctx *fasthttp.RequestCtx, bifro
 					sent = reader.SendEvent(eventType, []byte(sseString))
 				}
 			} else {
-				responseJSON, err := sonic.Marshal(convertedResponse)
+				responseJSON, err := schemas.Marshal(convertedResponse)
 				if err != nil {
 					g.logger.Warn("Failed to marshal streaming response: %v", err)
 					// A released chunk the transport could not render; see above.
@@ -3465,7 +3462,7 @@ func (g *GenericRouter) handleCommittedStreaming(ctx *fasthttp.RequestCtx, bifro
 								}
 								sendConvertedStreamError(bifrostErr)
 							} else {
-								errorJSON, marshalErr := sonic.Marshal(map[string]string{"error": err.Error()})
+								errorJSON, marshalErr := schemas.Marshal(map[string]string{"error": err.Error()})
 								if marshalErr != nil {
 									// The error the hook ended the stream with could not be
 									// rendered, so nothing told the client: not delivered.
@@ -3561,7 +3558,7 @@ func newBedrockEventStreamException(exceptionType, message string) *bedrockEvent
 		exceptionType = "InternalServerException"
 	}
 
-	payloadJSON, err := sonic.Marshal(map[string]string{
+	payloadJSON, err := schemas.Marshal(map[string]string{
 		"__type":  exceptionType,
 		"message": message,
 	})
@@ -3581,7 +3578,7 @@ func sendBedrockEventStream(reader *lib.SSEStreamReader, encoder *eventstream.En
 
 	// Send all collected events
 	for _, evt := range events {
-		jsonData, err := sonic.Marshal(evt.Payload)
+		jsonData, err := schemas.Marshal(evt.Payload)
 		if err != nil {
 			logger.Warn("Failed to marshal bedrock payload: %v", err)
 			continue

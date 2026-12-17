@@ -6,7 +6,6 @@ import (
 	"io"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/schemas"
 )
 
@@ -239,7 +238,7 @@ func (r *defaultSSEDataReader) ReadDataLine() ([]byte, error) {
 		// stream-abort error bodies (e.g. mid-stream 429s) across multiple lines;
 		// reassemble those so chunk parsers see one complete payload.
 		trimmed := bytes.TrimLeft(line, " \t\r")
-		if len(trimmed) > 0 && (trimmed[0] == '{' || trimmed[0] == '[') && !sonic.Valid(trimmed) {
+		if len(trimmed) > 0 && (trimmed[0] == '{' || trimmed[0] == '[') && !schemas.Valid(trimmed) {
 			return r.readMultilineJSON(line), nil
 		}
 		return append([]byte(nil), line...), nil
@@ -283,7 +282,7 @@ func (r *defaultSSEDataReader) readMultilineJSON(open []byte) []byte {
 		buf = append(buf, line...)
 		if trimmed := bytes.TrimRight(buf, " \t\r\n"); len(trimmed) > 0 &&
 			(trimmed[len(trimmed)-1] == '}' || trimmed[len(trimmed)-1] == ']') &&
-			sonic.Valid(buf) {
+			schemas.Valid(buf) {
 			return buf
 		}
 		if len(buf) >= sseMaxBufSize {

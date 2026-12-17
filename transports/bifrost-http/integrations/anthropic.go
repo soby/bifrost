@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/providers/anthropic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
@@ -156,7 +155,7 @@ func createAnthropicMessagesRouteConfig(pathPrefix string, logger schemas.Logger
 							return resp.ExtraFields.RawResponse, nil
 						}
 						// Raw capture was requested: echo extra_fields as the converted path does, leaving Anthropic's bytes intact.
-						extraFields, err := sonic.Marshal(resp.ExtraFields)
+						extraFields, err := schemas.Marshal(resp.ExtraFields)
 						if err != nil {
 							return nil, fmt.Errorf("marshal anthropic extra_fields: %w", err)
 						}
@@ -225,7 +224,7 @@ func createAnthropicMessagesRouteConfig(pathPrefix string, logger schemas.Logger
 					if len(anthropicResponse) > 1 {
 						var combinedContent strings.Builder
 						for _, event := range anthropicResponse {
-							responseJSON, err := sonic.Marshal(event)
+							responseJSON, err := schemas.Marshal(event)
 							if err != nil {
 								logger.Error("failed to marshal anthropic streaming message: %v", err)
 								continue

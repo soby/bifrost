@@ -3,8 +3,6 @@ package typesafe
 import (
 	"strings"
 
-	"github.com/bytedance/sonic"
-
 	schemas "github.com/maximhq/bifrost/core/schemas"
 )
 
@@ -118,7 +116,7 @@ func ToTypesafeNativeListModelsResponse(resp *schemas.BifrostListModelsResponse)
 		}
 		entry := TypesafeNativeModel{Name: name}
 		var upstream TypesafeNativeModel
-		if len(model.ProviderExtra) > 0 && sonic.Unmarshal(model.ProviderExtra, &upstream) == nil {
+		if len(model.ProviderExtra) > 0 && schemas.Unmarshal(model.ProviderExtra, &upstream) == nil {
 			entry.Description = upstream.Description
 			entry.ReleaseDate = upstream.ReleaseDate
 		} else if known, ok := catalog[name]; ok {

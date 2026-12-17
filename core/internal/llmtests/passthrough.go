@@ -5,7 +5,6 @@ import (
 	"os"
 	"testing"
 
-	"github.com/bytedance/sonic"
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/schemas"
 )
@@ -95,12 +94,12 @@ func RunPassthroughExtraParamsTest(t *testing.T, client *bifrost.Bifrost, ctx co
 
 		// Parse raw request
 		var rawRequest map[string]interface{}
-		rawRequestBytes, marshalErr := sonic.Marshal(response.ExtraFields.RawRequest)
+		rawRequestBytes, marshalErr := schemas.Marshal(response.ExtraFields.RawRequest)
 		if marshalErr != nil {
 			t.Fatalf("❌ Failed to marshal raw request: %v", marshalErr)
 		}
 
-		if err := sonic.Unmarshal(rawRequestBytes, &rawRequest); err != nil {
+		if err := schemas.Unmarshal(rawRequestBytes, &rawRequest); err != nil {
 			t.Fatalf("❌ Failed to unmarshal raw request: %v", err)
 		}
 
@@ -160,7 +159,7 @@ func RunPassthroughExtraParamsTest(t *testing.T, client *bifrost.Bifrost, ctx co
 		}
 
 		// Log the full raw request for debugging (pretty printed)
-		rawRequestJSON, marshalErr := sonic.MarshalIndent(rawRequest, "", "  ")
+		rawRequestJSON, marshalErr := schemas.MarshalIndent(rawRequest, "", "  ")
 		if marshalErr == nil {
 			t.Logf("📋 Full raw request body:\n%s", string(rawRequestJSON))
 		}

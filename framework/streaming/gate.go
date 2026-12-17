@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/schemas"
 )
 
@@ -77,7 +76,7 @@ func gateStrPtrBytes(s *string) int64 {
 // message copy) with a plain sonic marshal. Composites ride only item-boundary
 // events, never per-delta chunks, so this stays off the hot append path.
 func gateCompositeBytes(v interface{}) int64 {
-	b, err := sonic.Marshal(v)
+	b, err := schemas.Marshal(v)
 	if err != nil {
 		return 0
 	}

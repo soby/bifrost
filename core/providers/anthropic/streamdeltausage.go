@@ -6,7 +6,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/tidwall/gjson"
@@ -394,7 +393,7 @@ type anthropicUsageWire AnthropicUsage
 // the streaming message_delta egress, from the raw field-presence evidence
 // recorded at the upstream SSE boundary.
 func (u AnthropicUsage) MarshalJSON() ([]byte, error) {
-	data, err := sonic.Marshal(anthropicUsageWire(u))
+	data, err := schemas.Marshal(anthropicUsageWire(u))
 	if err != nil {
 		return nil, err
 	}

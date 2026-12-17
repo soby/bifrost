@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	"github.com/google/uuid"
 	bifrost "github.com/maximhq/bifrost/core"
@@ -379,7 +378,7 @@ func (h *WarpHandler) startJob(ctx *fasthttp.RequestCtx, spec warpJobSpec) {
 		return
 	}
 	var request warpBackfillRequest
-	if err := sonic.Unmarshal(ctx.PostBody(), &request); err != nil || request.StartTime.IsZero() || request.EndTime.IsZero() {
+	if err := schemas.Unmarshal(ctx.PostBody(), &request); err != nil || request.StartTime.IsZero() || request.EndTime.IsZero() {
 		SendError(ctx, fasthttp.StatusBadRequest, "start_time and end_time must be RFC3339 timestamps")
 		return
 	}
@@ -510,7 +509,7 @@ func (h *WarpHandler) cancelJob(ctx *fasthttp.RequestCtx, spec warpJobSpec) {
 	}
 	var request warpBackfillCancelRequest
 	if len(ctx.PostBody()) > 0 {
-		if err := sonic.Unmarshal(ctx.PostBody(), &request); err != nil {
+		if err := schemas.Unmarshal(ctx.PostBody(), &request); err != nil {
 			SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 			return
 		}
@@ -689,7 +688,7 @@ func (h *WarpHandler) logIndexStatus(ctx *fasthttp.RequestCtx) {
 // the current index asserts something unsupported by anything on the row.
 func warpJobMatchesNamespace(job *tables.TableSidekiqJob, namespace string) bool {
 	var meta warp.BackfillJobMeta
-	if sonic.Unmarshal([]byte(job.Metadata), &meta) != nil {
+	if schemas.Unmarshal([]byte(job.Metadata), &meta) != nil {
 		return false
 	}
 	if strings.TrimSpace(meta.Namespace) == "" {
@@ -701,7 +700,7 @@ func warpJobMatchesNamespace(job *tables.TableSidekiqJob, namespace string) bool
 func warpBackfillStatusFromRow(job *tables.TableSidekiqJob) warpBackfillStatus {
 	status := warpBackfillStatus{ID: job.ID, Status: job.Status, LastError: job.LastError, CreatedAt: &job.CreatedAt, StartedAt: job.StartedAt, CompletedAt: job.CompletedAt}
 	var meta warp.BackfillJobMeta
-	if sonic.Unmarshal([]byte(job.Metadata), &meta) == nil {
+	if schemas.Unmarshal([]byte(job.Metadata), &meta) == nil {
 		status.StartTime, status.EndTime, status.Total = &meta.StartTime, &meta.EndTime, meta.Total
 		status.Scanned, status.Indexed, status.Skipped, status.Failed = meta.Scanned, meta.Indexed, meta.Skipped, meta.Failed
 		status.Message = meta.Message
@@ -758,7 +757,7 @@ func (h *WarpHandler) putConfig(ctx *fasthttp.RequestCtx) {
 		return
 	}
 	var input warp.ConfigInput
-	if err := sonic.Unmarshal(ctx.PostBody(), &input); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &input); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 		return
 	}

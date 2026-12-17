@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
 )
@@ -96,14 +95,14 @@ func (c *CohereMessageContent) MarshalJSON() ([]byte, error) {
 func (c *CohereMessageContent) UnmarshalJSON(data []byte) error {
 	// Try to unmarshal as string first
 	var str string
-	if err := sonic.Unmarshal(data, &str); err == nil {
+	if err := schemas.Unmarshal(data, &str); err == nil {
 		c.StringContent = &str
 		return nil
 	}
 
 	// Try to unmarshal as content blocks array
 	var blocks []CohereContentBlock
-	if err := sonic.Unmarshal(data, &blocks); err == nil {
+	if err := schemas.Unmarshal(data, &blocks); err == nil {
 		c.BlocksContent = blocks
 		return nil
 	}
@@ -212,14 +211,16 @@ type CohereResponseFormat struct {
 // UnmarshalJSON accepts both `json_schema` (Cohere's spelling) and the legacy `schema` alias.
 func (r *CohereResponseFormat) UnmarshalJSON(data []byte) error {
 	type alias CohereResponseFormat
-	aux := &struct {
-		*alias
+	var aux struct {
+		alias
 		SchemaAlias *interface{} `json:"schema,omitempty"`
-	}{alias: (*alias)(r)}
+	}
+	aux.alias = alias(*r)
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*r = CohereResponseFormat(aux.alias)
 	// Keyed on PRESENCE of json_schema, not on whether it decoded to nil. *interface{} decodes an
 	// explicit `{"json_schema": null}` to nil, which is indistinguishable from the key being absent
 	// - so a nil check let the legacy `schema` alias override a caller who had explicitly sent null.
@@ -531,14 +532,14 @@ func (c *CohereStreamToolCallStruct) UnmarshalJSON(data []byte) error {
 	}
 	// Try to unmarshal as array first
 	var toolCallArray []CohereToolCall
-	if err := sonic.Unmarshal(data, &toolCallArray); err == nil {
+	if err := schemas.Unmarshal(data, &toolCallArray); err == nil {
 		c.CohereToolCallArray = toolCallArray
 		return nil
 	}
 
 	// Try to unmarshal as single object
 	var toolCallObject CohereToolCall
-	if err := sonic.Unmarshal(data, &toolCallObject); err == nil {
+	if err := schemas.Unmarshal(data, &toolCallObject); err == nil {
 		c.CohereToolCallObject = &toolCallObject
 		return nil
 	}
@@ -567,14 +568,14 @@ func (c *CohereStreamContentStruct) UnmarshalJSON(data []byte) error {
 	}
 	// Try to unmarshal as array first
 	var contentArray []CohereStreamContent
-	if err := sonic.Unmarshal(data, &contentArray); err == nil {
+	if err := schemas.Unmarshal(data, &contentArray); err == nil {
 		c.CohereStreamContentArray = contentArray
 		return nil
 	}
 
 	// Try to unmarshal as single object
 	var contentObject CohereStreamContent
-	if err := sonic.Unmarshal(data, &contentObject); err == nil {
+	if err := schemas.Unmarshal(data, &contentObject); err == nil {
 		c.CohereStreamContentObject = &contentObject
 		return nil
 	}
@@ -603,14 +604,14 @@ func (c *CohereStreamCitationStruct) UnmarshalJSON(data []byte) error {
 	}
 	// Try to unmarshal as array first
 	var citationArray []CohereCitation
-	if err := sonic.Unmarshal(data, &citationArray); err == nil {
+	if err := schemas.Unmarshal(data, &citationArray); err == nil {
 		c.CohereStreamCitationArray = citationArray
 		return nil
 	}
 
 	// Try to unmarshal as single object
 	var citationObject CohereCitation
-	if err := sonic.Unmarshal(data, &citationObject); err == nil {
+	if err := schemas.Unmarshal(data, &citationObject); err == nil {
 		c.CohereStreamCitationObject = &citationObject
 		return nil
 	}

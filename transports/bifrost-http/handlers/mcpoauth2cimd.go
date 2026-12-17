@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"fmt"
+	"github.com/maximhq/bifrost/core/schemas"
 	"io"
 	"net"
 	"net/http"
@@ -14,7 +15,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/network"
 	configtables "github.com/maximhq/bifrost/framework/configstore/tables"
 	"github.com/maximhq/bifrost/framework/oauth2"
@@ -213,7 +213,7 @@ func (r *oauth2ClientMetadataResolver) fetch(ctx context.Context, store *lib.Con
 		ClientID                          string   `json:"client_id"`
 		TokenEndpointAuthMethodsSupported []string `json:"token_endpoint_auth_methods_supported"` // not standard; ChatGPT and Codex publish it
 	}
-	if err := sonic.Unmarshal(body, &doc); err != nil {
+	if err := schemas.Unmarshal(body, &doc); err != nil {
 		return nil, 0, invalid("is not valid JSON")
 	}
 	if doc.ClientID != clientID {

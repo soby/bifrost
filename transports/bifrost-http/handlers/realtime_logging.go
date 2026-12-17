@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/schemas"
 	bfws "github.com/maximhq/bifrost/transports/v2/bifrost-http/websocket"
 )
@@ -77,7 +76,7 @@ func extractRealtimeContentSummary(raw []byte) string {
 	}
 
 	var decoded any
-	if err := sonic.Unmarshal(raw, &decoded); err != nil {
+	if err := schemas.Unmarshal(raw, &decoded); err != nil {
 		return strings.TrimSpace(string(raw))
 	}
 
@@ -162,7 +161,7 @@ func realtimeItemHasMissingAudioTranscript(item *schemas.RealtimeItem) bool {
 	}
 
 	var decoded []map[string]any
-	if err := sonic.Unmarshal(item.Content, &decoded); err != nil {
+	if err := schemas.Unmarshal(item.Content, &decoded); err != nil {
 		return false
 	}
 
@@ -308,7 +307,7 @@ func extractRealtimeTurnOutputMessage(provider schemas.RealtimeProvider, rawMess
 func buildRealtimeAssistantLogMessage(rawMessage []byte, contentSummary string) *schemas.ChatMessage {
 	contentSummary = strings.TrimSpace(contentSummary)
 	var parsed realtimeResponseDoneEnvelope
-	if len(rawMessage) > 0 && sonic.Unmarshal(rawMessage, &parsed) == nil {
+	if len(rawMessage) > 0 && schemas.Unmarshal(rawMessage, &parsed) == nil {
 		message := &schemas.ChatMessage{Role: schemas.ChatMessageRoleAssistant}
 		if contentSummary == "" {
 			contentSummary = extractRealtimeResponseDoneAssistantText(parsed.Response.Output)
@@ -400,7 +399,7 @@ func extractRealtimeResponseDoneUsage(rawMessage []byte) *schemas.BifrostLLMUsag
 	}
 
 	var parsed realtimeResponseDoneEnvelope
-	if err := sonic.Unmarshal(rawMessage, &parsed); err != nil || parsed.Response.Usage == nil {
+	if err := schemas.Unmarshal(rawMessage, &parsed); err != nil || parsed.Response.Usage == nil {
 		return nil
 	}
 

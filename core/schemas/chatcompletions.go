@@ -280,19 +280,20 @@ func (cp *ChatParameters) UnmarshalJSON(data []byte) error {
 
 	// Aux struct accepts both stop forms and flat reasoning_* shorthands.
 	var aux struct {
-		*Alias
+		Alias
 		Stop               json.RawMessage `json:"stop"`
 		ReasoningEffort    *string         `json:"reasoning_effort"` // only for input
 		ReasoningMaxTokens *int            `json:"reasoning_max_tokens"`
 		ReasoningDisplay   *string         `json:"reasoning_display"`
 	}
 
-	aux.Alias = (*Alias)(cp)
+	aux.Alias = Alias(*cp)
 
 	// Single unmarshal
 	if err := Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*cp = ChatParameters(aux.Alias)
 
 	// OpenAI accepts a string or string array; providers use the array form internally.
 	if stop := bytes.TrimSpace(aux.Stop); len(stop) > 0 {
@@ -2472,15 +2473,14 @@ func (t *ToolUsage) UnmarshalJSON(data []byte) error {
 		*t = ToolUsage(parsed)
 		return nil
 	}
-	parsed = alias{}
-	aux := struct {
-		*alias
+	var aux struct {
+		alias
 		ImageGen json.RawMessage `json:"image_gen"`
-	}{alias: &parsed}
+	}
 	if err := Unmarshal(data, &aux); err != nil {
 		return err
 	}
-	*t = ToolUsage(parsed)
+	*t = ToolUsage(aux.alias)
 	var imageGen *ImageGenToolUsage
 	if Unmarshal(aux.ImageGen, &imageGen) == nil {
 		t.ImageGen = imageGen

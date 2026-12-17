@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/valyala/fasthttp"
 
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
@@ -326,7 +325,7 @@ func (provider *OpenAIProvider) ResponsesRetrieveStream(ctx *schemas.BifrostCont
 			var response schemas.BifrostResponsesStreamResponse
 			// Time the retrieve-stream decode as the response-parse phase.
 			parseStart := time.Now()
-			err := sonic.UnmarshalString(jsonData, &response)
+			err := schemas.UnmarshalString(jsonData, &response)
 			if err != nil {
 				// See the create-stream path: shell_call_output_content.delta's `delta` is
 				// an object, not a string.

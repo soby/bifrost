@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"math/big"
 
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/maximhq/bifrost/transports/v2/bifrost-http/lib"
@@ -81,7 +80,7 @@ func (h *OAuth2DiscoveryHandler) handlePRM(ctx *fasthttp.RequestCtx) {
 		"scopes_supported":         []string{"mcp"},
 		"bearer_methods_supported": []string{"header"},
 	}
-	data, err := sonic.Marshal(doc)
+	data, err := schemas.Marshal(doc)
 	if err != nil {
 		SendError(ctx, fasthttp.StatusInternalServerError, fmt.Sprintf("marshal protected resource metadata: %v", err))
 		return
@@ -129,7 +128,7 @@ func (h *OAuth2DiscoveryHandler) handleASMetadata(ctx *fasthttp.RequestCtx) {
 	if extension {
 		h.extensions.ExtendASMetadata(ctx, doc)
 	}
-	data, err := sonic.Marshal(doc)
+	data, err := schemas.Marshal(doc)
 	if err != nil {
 		SendError(ctx, fasthttp.StatusInternalServerError, fmt.Sprintf("marshal authorization server metadata: %v", err))
 		return
@@ -171,7 +170,7 @@ func (h *OAuth2DiscoveryHandler) handleJWKS(ctx *fasthttp.RequestCtx) {
 		jwks = []map[string]any{rsaPublicKeyToJWK(key.KID, "RS256", pub)}
 	}
 
-	data, err := sonic.Marshal(map[string]any{"keys": jwks})
+	data, err := schemas.Marshal(map[string]any{"keys": jwks})
 	if err != nil {
 		SendError(ctx, fasthttp.StatusInternalServerError, fmt.Sprintf("marshal jwks: %v", err))
 		return

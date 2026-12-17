@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
 )
@@ -157,7 +156,7 @@ func parseMultipartSummary(body []byte) *MultipartSummary {
 		return nil
 	}
 	var summary MultipartSummary
-	if err := sonic.Unmarshal(trimmed, &summary); err != nil || summary.Fields == nil {
+	if err := schemas.Unmarshal(trimmed, &summary); err != nil || summary.Fields == nil {
 		return nil
 	}
 	return &summary

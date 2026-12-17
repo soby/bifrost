@@ -3,7 +3,6 @@ package anthropic
 import (
 	"strings"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
 )
@@ -158,7 +157,7 @@ type AnthropicPassthroughStreamUsage struct {
 // the running usage (nil until any usage-bearing event is seen).
 func (a *AnthropicPassthroughStreamUsage) ObserveEvent(event []byte) *schemas.BifrostPassthroughUsage {
 	var evt AnthropicStreamEvent
-	if err := sonic.Unmarshal(event, &evt); err != nil {
+	if err := schemas.Unmarshal(event, &evt); err != nil {
 		return a.usage()
 	}
 	if evt.Delta != nil && evt.Delta.Container != nil {
@@ -255,7 +254,7 @@ func extractAnthropicMessagesUsageForRequest(reqBody, body []byte) *schemas.Bifr
 		return nil
 	}
 	var resp AnthropicMessageResponse
-	if err := sonic.Unmarshal(body, &resp); err != nil || resp.Usage == nil {
+	if err := schemas.Unmarshal(body, &resp); err != nil || resp.Usage == nil {
 		return nil
 	}
 	u := buildAnthropicPassthroughUsage(resp.Usage)
@@ -276,7 +275,7 @@ func extractAnthropicCompleteUsage(body []byte) *schemas.BifrostPassthroughUsage
 			OutputTokens int `json:"output_tokens"`
 		} `json:"usage"`
 	}
-	if err := sonic.Unmarshal(body, &resp); err != nil || resp.Usage == nil {
+	if err := schemas.Unmarshal(body, &resp); err != nil || resp.Usage == nil {
 		return nil
 	}
 	total := resp.Usage.InputTokens + resp.Usage.OutputTokens

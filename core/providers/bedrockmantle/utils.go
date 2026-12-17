@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/providers/bedrock"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	schemas "github.com/maximhq/bifrost/core/schemas"
@@ -85,7 +84,7 @@ func dsmlChunkDecoder(f *bedrock.DSMLStreamFilter) func([]byte, *schemas.Bifrost
 		return nil
 	}
 	return func(body []byte, resp *schemas.BifrostChatResponse, _ []byte, _, _ bool) (interface{}, interface{}, *schemas.BifrostError) {
-		if err := sonic.Unmarshal(body, resp); err != nil {
+		if err := schemas.Unmarshal(body, resp); err != nil {
 			return nil, nil, providerUtils.NewBifrostOperationError("failed to parse stream response", err)
 		}
 		f.FilterChatChunk(resp)

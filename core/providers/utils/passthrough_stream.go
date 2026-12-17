@@ -7,7 +7,6 @@ import (
 	"io"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/valyala/fasthttp"
 )
@@ -157,7 +156,7 @@ func streamPassthrough(
 			}
 			if p[0] == '[' {
 				var elems []json.RawMessage
-				if sonic.Unmarshal(p, &elems) != nil {
+				if schemas.Unmarshal(p, &elems) != nil {
 					return false
 				}
 				terminal := false
@@ -169,7 +168,7 @@ func streamPassthrough(
 				return terminal
 			}
 			var obj map[string]any
-			if sonic.Unmarshal(p, &obj) != nil {
+			if schemas.Unmarshal(p, &obj) != nil {
 				return false
 			}
 			return observe(p)

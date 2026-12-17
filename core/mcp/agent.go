@@ -6,7 +6,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
 	"github.com/maximhq/bifrost/core/schemas"
 )
@@ -211,7 +210,7 @@ func (a *AgentModeExecutor) executeAgent(
 
 					// Parse tool arguments
 					var arguments map[string]interface{}
-					if err := sonic.Unmarshal([]byte(toolCall.Function.Arguments), &arguments); err != nil {
+					if err := schemas.Unmarshal([]byte(toolCall.Function.Arguments), &arguments); err != nil {
 						a.logger.Debug("%s Failed to parse tool arguments: %v", CodeModeLogPrefix, err)
 						nonAutoExecutableTools = append(nonAutoExecutableTools, toolCall)
 						continue

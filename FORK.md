@@ -104,4 +104,5 @@ Each of these stops a silent rewrite or drop of what the caller or provider sent
 - a Cursor stream keeps its terminal response ID on a final chunk without usage;
 - a Bedrock invoke reply with no content renders as `content: []`, and string content is kept;
 - parallel tool turns stay whole for Gemini Responses and Bedrock chat;
-- a chat response without usage carries no `usage` key.
+- a chat response without usage carries no `usage` key;
+- JSON payloads nested deeper than sonic's decode or encode recursion limits fall back to `encoding/json` across `core`, `framework/passthroughparse`, `framework/streaming`, and `transports/bifrost-http`, keeping sonic on the zero-value hot path with no pre-scan.

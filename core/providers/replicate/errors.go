@@ -1,7 +1,6 @@
 package replicate
 
 import (
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	schemas "github.com/maximhq/bifrost/core/schemas"
 	"github.com/valyala/fasthttp"
@@ -23,7 +22,7 @@ func parseReplicateError(resp *fasthttp.Response) *schemas.BifrostError {
 	}
 
 	var replicateErr ReplicateError
-	if err := sonic.Unmarshal(body, &replicateErr); err == nil && replicateErr.Detail != "" {
+	if err := schemas.Unmarshal(body, &replicateErr); err == nil && replicateErr.Detail != "" {
 		bifrostErr.Error.Message = replicateErr.Detail
 	}
 

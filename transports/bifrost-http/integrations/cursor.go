@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/providers/openai"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -417,7 +416,7 @@ func cursorRequestParser(ctx *fasthttp.RequestCtx, req interface{}) error {
 	}
 
 	// Happy path: standard Responses API format (or no tools at all)
-	if err := sonic.Unmarshal(data, cursorReq); err == nil {
+	if err := schemas.Unmarshal(data, cursorReq); err == nil {
 		// If input is empty, Cursor may have sent "messages" (chat completions key)
 		// instead of "input" (Responses API key). Convert messages → input.
 		if len(cursorReq.Input.OpenAIResponsesRequestInputArray) == 0 && cursorReq.Input.OpenAIResponsesRequestInputStr == nil {
@@ -444,7 +443,7 @@ func cursorRequestParser(ctx *fasthttp.RequestCtx, req interface{}) error {
 		Fallbacks []string                           `json:"fallbacks,omitempty"`
 		responsesParamsNoTools
 	}
-	if err := sonic.Unmarshal(data, &base); err != nil {
+	if err := schemas.Unmarshal(data, &base); err != nil {
 		return err
 	}
 
@@ -470,7 +469,7 @@ func cursorRequestParser(ctx *fasthttp.RequestCtx, req interface{}) error {
 	var toolsWrapper struct {
 		Tools []cursorRawTool `json:"tools"`
 	}
-	if err := sonic.Unmarshal(data, &toolsWrapper); err != nil {
+	if err := schemas.Unmarshal(data, &toolsWrapper); err != nil {
 		return err
 	}
 	for i := range toolsWrapper.Tools {
@@ -515,7 +514,7 @@ func cursorConvertAnthropicToolBlocks(data []byte, cursorReq *openai.OpenAIRespo
 		Input    []rawMessage `json:"input"`
 		Messages []rawMessage `json:"messages"`
 	}
-	if err := sonic.Unmarshal(data, &rawInput); err != nil {
+	if err := schemas.Unmarshal(data, &rawInput); err != nil {
 		return
 	}
 
@@ -574,7 +573,7 @@ func cursorConvertAnthropicToolBlocks(data []byte, cursorReq *openai.OpenAIRespo
 		if rawMsg.Content != nil && len(rawMsg.Content) > 0 {
 			// Try as string first
 			var contentStr string
-			if err := sonic.Unmarshal(rawMsg.Content, &contentStr); err == nil {
+			if err := schemas.Unmarshal(rawMsg.Content, &contentStr); err == nil {
 				msg.Content = &schemas.ResponsesMessageContent{
 					ContentStr: &contentStr,
 				}
@@ -598,7 +597,7 @@ func cursorConvertAnthropicToolBlocks(data []byte, cursorReq *openai.OpenAIRespo
 
 		// Try to parse content as array of blocks
 		var blocks []anthropicContentBlock
-		if err := sonic.Unmarshal(rawMsg.Content, &blocks); err != nil {
+		if err := schemas.Unmarshal(rawMsg.Content, &blocks); err != nil {
 			// Content is a string or unparseable — keep original or create basic
 			if i < len(preConvertedInput) {
 				newInput = append(newInput, preConvertedInput[i])
@@ -684,7 +683,7 @@ func cursorConvertAnthropicToolBlocks(data []byte, cursorReq *openai.OpenAIRespo
 				if len(b.Content) > 0 && string(b.Content) != "null" {
 					// Try as string first
 					var contentStr string
-					if err := sonic.Unmarshal(b.Content, &contentStr); err == nil {
+					if err := schemas.Unmarshal(b.Content, &contentStr); err == nil {
 						msg.ResponsesToolMessage.Output = &schemas.ResponsesToolMessageOutputStruct{
 							ResponsesToolCallOutputStr: &contentStr,
 						}
@@ -694,7 +693,7 @@ func cursorConvertAnthropicToolBlocks(data []byte, cursorReq *openai.OpenAIRespo
 							Type string  `json:"type"`
 							Text *string `json:"text,omitempty"`
 						}
-						if err := sonic.Unmarshal(b.Content, &contentBlocks); err == nil {
+						if err := schemas.Unmarshal(b.Content, &contentBlocks); err == nil {
 							var text strings.Builder
 							for _, cb := range contentBlocks {
 								if cb.Text != nil {
@@ -920,7 +919,7 @@ func cursorMergeToolResultsFromMessages(data []byte, cursorReq *openai.OpenAIRes
 		} `json:"messages"`
 	}
 	var probe msgProbeWithContent
-	if err := sonic.Unmarshal(data, &probe); err != nil || len(probe.Messages) == 0 {
+	if err := schemas.Unmarshal(data, &probe); err != nil || len(probe.Messages) == 0 {
 		return
 	}
 
@@ -958,7 +957,7 @@ func cursorConvertMessagesToInput(data []byte, cursorReq *openai.OpenAIResponses
 	var messagesWrapper struct {
 		Messages []schemas.ChatMessage `json:"messages"`
 	}
-	if err := sonic.Unmarshal(data, &messagesWrapper); err != nil || len(messagesWrapper.Messages) == 0 {
+	if err := schemas.Unmarshal(data, &messagesWrapper); err != nil || len(messagesWrapper.Messages) == 0 {
 		return
 	}
 	var allInput []schemas.ResponsesMessage

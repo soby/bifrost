@@ -11,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/maximhq/bifrost/framework/configstore"
@@ -120,7 +119,7 @@ func (h *RSSFeedsHandler) createFeed(ctx *fasthttp.RequestCtx) {
 		return
 	}
 	var req rssFeedCreateRequest
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 		return
 	}
@@ -167,7 +166,7 @@ func (h *RSSFeedsHandler) updateFeed(ctx *fasthttp.RequestCtx) {
 		return
 	}
 	var req rssFeedUpdateRequest
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 		return
 	}
@@ -309,7 +308,7 @@ func (h *RSSFeedsHandler) updateSettings(ctx *fasthttp.RequestCtx) {
 		return
 	}
 	var req rssSettingsUpdateRequest
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil || req.Enabled == nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil || req.Enabled == nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "enabled is required")
 		return
 	}

@@ -1,7 +1,6 @@
 package vllm
 
 import (
-	"github.com/bytedance/sonic"
 	schemas "github.com/maximhq/bifrost/core/schemas"
 )
 
@@ -11,7 +10,7 @@ import (
 func parseVLLMTranscriptionStreamChunk(jsonData []byte) (*schemas.BifrostTranscriptionStreamResponse, bool) {
 	var chunk vLLMTranscriptionStreamChunk
 	response := &schemas.BifrostTranscriptionStreamResponse{}
-	if err := sonic.Unmarshal(jsonData, &chunk); err != nil {
+	if err := schemas.Unmarshal(jsonData, &chunk); err != nil {
 		return nil, false
 	}
 	// Done chunk: has usage (e.g. final event)

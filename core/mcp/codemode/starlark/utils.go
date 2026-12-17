@@ -12,7 +12,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/bytedance/sonic"
 	"github.com/canonical/starlark/starlarkstruct"
 	"github.com/canonical/starlark/syntax"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -62,14 +61,14 @@ func extractResultFromChatMessage(msg *schemas.ChatMessage) interface{} {
 // once more. A quoted scalar such as "123" stays the string the server sent.
 func decodeToolResult(raw string) interface{} {
 	var value interface{}
-	if err := sonic.Unmarshal([]byte(raw), &value); err != nil {
+	if err := schemas.Unmarshal([]byte(raw), &value); err != nil {
 		return raw
 	}
 	if wrapped, ok := value.(string); ok {
 		trimmed := strings.TrimSpace(wrapped)
 		if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
 			var inner interface{}
-			if err := sonic.Unmarshal([]byte(trimmed), &inner); err == nil {
+			if err := schemas.Unmarshal([]byte(trimmed), &inner); err == nil {
 				return inner
 			}
 		}

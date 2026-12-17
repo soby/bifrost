@@ -13,7 +13,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -458,7 +457,7 @@ func (h *MCPServerHandler) runTool(ctx context.Context, toolName string, declare
 	// Convert to Bifrost tool call format
 	toolCallType := "function"
 	toolCallID := fmt.Sprintf("mcp-%s", toolName)
-	argsJSON, jsonErr := sonic.Marshal(request.GetArguments())
+	argsJSON, jsonErr := schemas.Marshal(request.GetArguments())
 	if jsonErr != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("Failed to marshal tool arguments: %v", jsonErr))
 	}
@@ -560,7 +559,7 @@ func gatewayToolResult(message *schemas.ChatMessage, declaresOutputSchema bool) 
 			}
 		}
 		var structured map[string]any
-		if sonic.UnmarshalString(text.String(), &structured) == nil && structured != nil {
+		if schemas.UnmarshalString(text.String(), &structured) == nil && structured != nil {
 			result.StructuredContent = structured
 		} else {
 			// A success must carry what the schema promises; the upstream's own would undo the rewrite.

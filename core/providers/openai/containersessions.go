@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/schemas"
 )
 
@@ -54,7 +53,7 @@ func recordImageGenToolModel(toolUsage *schemas.ToolUsage, reqBody []byte) {
 			Model string `json:"model"`
 		} `json:"tools"`
 	}
-	if sonic.Unmarshal(reqBody, &req) != nil {
+	if schemas.Unmarshal(reqBody, &req) != nil {
 		return
 	}
 	for i := range req.Tools {
@@ -81,7 +80,7 @@ func recordPassthroughContainerSessions(usage *schemas.BifrostPassthroughUsage, 
 			Output    []schemas.ResponsesMessage `json:"output"`
 		} `json:"response"`
 	}
-	if err := sonic.Unmarshal(body, &w); err != nil {
+	if err := schemas.Unmarshal(body, &w); err != nil {
 		return
 	}
 	output, createdAt := w.Output, w.CreatedAt
@@ -100,7 +99,7 @@ func countContainerSessions(reqBody []byte, output []schemas.ResponsesMessage, r
 		return nil
 	}
 	var req containerSessionsRequest
-	if err := sonic.Unmarshal(reqBody, &req); err != nil {
+	if err := schemas.Unmarshal(reqBody, &req); err != nil {
 		return nil
 	}
 	storedContext := (req.PreviousResponseID != nil && *req.PreviousResponseID != "") ||
@@ -115,7 +114,7 @@ func countContainerSessions(reqBody []byte, output []schemas.ResponsesMessage, r
 				Type        string `json:"type"`
 				MemoryLimit string `json:"memory_limit"`
 			}
-			if sonic.Unmarshal(tool.Container, &container) == nil && container.Type == "auto" {
+			if schemas.Unmarshal(tool.Container, &container) == nil && container.Type == "auto" {
 				codeTier, codeAuto = container.MemoryLimit, true
 			}
 		case string(schemas.ResponsesToolTypeShell):
@@ -131,7 +130,7 @@ func countContainerSessions(reqBody []byte, output []schemas.ResponsesMessage, r
 	seen := make(map[string]struct{})
 	shellInContext := false
 	var input []containerSessionsInputItem
-	if sonic.Unmarshal(req.Input, &input) == nil {
+	if schemas.Unmarshal(req.Input, &input) == nil {
 		for i := range input {
 			item := &input[i]
 			switch item.Type {

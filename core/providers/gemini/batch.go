@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/valyala/fasthttp"
@@ -26,7 +25,7 @@ func ToGeminiBatchGenerateContentRequest(body map[string]interface{}) (GeminiBat
 	if err != nil {
 		return geminiReq, fmt.Errorf("failed to marshal gemini request: %w", err)
 	}
-	if err := sonic.Unmarshal(requestBytes, &geminiReq); err != nil {
+	if err := schemas.Unmarshal(requestBytes, &geminiReq); err != nil {
 		return geminiReq, fmt.Errorf("failed to unmarshal gemini request: %w", err)
 	}
 
@@ -37,7 +36,7 @@ func ToGeminiBatchGenerateContentRequest(body map[string]interface{}) (GeminiBat
 			return geminiReq, fmt.Errorf("failed to marshal messages: %w", err)
 		}
 		var chatMessages []schemas.ChatMessage
-		if err := sonic.Unmarshal(messagesBytes, &chatMessages); err != nil {
+		if err := schemas.Unmarshal(messagesBytes, &chatMessages); err != nil {
 			return geminiReq, fmt.Errorf("failed to unmarshal messages: %w", err)
 		}
 		contents, systemInstruction, err := convertBifrostMessagesToGemini(chatMessages)
@@ -330,7 +329,7 @@ func parseGeminiBatchResultsJSONL(body []byte, warnf func(string, ...any)) ([]sc
 		lineIndex++
 
 		var resultLine GeminiBatchFileResultLine
-		if err := sonic.Unmarshal(line, &resultLine); err != nil {
+		if err := schemas.Unmarshal(line, &resultLine); err != nil {
 			if warnf != nil {
 				warnf("gemini batch results file parse error: %s", strconv.QuoteToASCII(err.Error()))
 			}
@@ -372,7 +371,7 @@ func geminiFileResultToBatchResultItem(resultLine GeminiBatchFileResultLine, fal
 	}
 
 	var envelope GeminiFileResponseLine
-	if err := sonic.Unmarshal(resultLine.Response, &envelope); err != nil {
+	if err := schemas.Unmarshal(resultLine.Response, &envelope); err != nil {
 		return item, err
 	}
 	if envelope.StatusCode != 0 || envelope.Body != nil {
@@ -384,7 +383,7 @@ func geminiFileResultToBatchResultItem(resultLine GeminiBatchFileResultLine, fal
 	}
 
 	var native GenerateContentResponse
-	if err := sonic.Unmarshal(resultLine.Response, &native); err != nil {
+	if err := schemas.Unmarshal(resultLine.Response, &native); err != nil {
 		return item, err
 	}
 	item.Response = &schemas.BatchResultResponse{

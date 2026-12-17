@@ -128,3 +128,10 @@ func TestCohereResponseFormat_CanonicalWinsOverAliasWhenBothPresent(t *testing.T
 	require.True(t, ok, "the canonical json_schema value should be the one bound")
 	assert.Equal(t, "string", m["type"], "json_schema must win over the legacy schema alias")
 }
+
+func TestCohereResponseFormat_PreservesPrefilledFields(t *testing.T) {
+	rf := CohereResponseFormat{Type: ResponseFormatTypeJSONObject}
+	require.NoError(t, json.Unmarshal([]byte(`{"schema":`+rawGreetingSchema+`}`), &rf))
+	assert.Equal(t, ResponseFormatTypeJSONObject, rf.Type)
+	require.NotNil(t, rf.JSONSchema)
+}

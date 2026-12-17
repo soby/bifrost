@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/providers/openai"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	schemas "github.com/maximhq/bifrost/core/schemas"
@@ -692,7 +691,7 @@ func (provider *BytePlusProvider) doImageStream(ctx *schemas.BifrostContext, pos
 
 			var event BytePlusImageStreamEvent
 			parseStart := time.Now()
-			umErr := sonic.Unmarshal(data, &event)
+			umErr := schemas.Unmarshal(data, &event)
 			schemas.AddStreamParse(ctx, time.Since(parseStart))
 			if umErr != nil {
 				provider.logger.Warn("failed to parse byteplus image stream event: %v", umErr)

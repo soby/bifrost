@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/providers/openai"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	schemas "github.com/maximhq/bifrost/core/schemas"
@@ -245,7 +244,7 @@ func (provider *SarvamProvider) Speech(ctx *schemas.BifrostContext, key schemas.
 
 	var sarvamResp SarvamSpeechResponse
 	pt, ph := providerUtils.StartResponseParseSpan(ctx)
-	umErr := sonic.Unmarshal(body, &sarvamResp)
+	umErr := schemas.Unmarshal(body, &sarvamResp)
 	if pt != nil {
 		if umErr != nil {
 			pt.EndSpan(ph, schemas.SpanStatusError, "response parse failed")
@@ -278,7 +277,7 @@ func (provider *SarvamProvider) Speech(ctx *schemas.BifrostContext, key schemas.
 	}
 	if providerUtils.ShouldSendBackRawResponse(ctx, provider.sendBackRawResponse) {
 		var rawResponse interface{}
-		if err := sonic.Unmarshal(body, &rawResponse); err != nil {
+		if err := schemas.Unmarshal(body, &rawResponse); err != nil {
 			rawResponse = string(body)
 		}
 		bifrostResponse.ExtraFields.RawResponse = rawResponse
@@ -514,7 +513,7 @@ func (provider *SarvamProvider) Transcription(ctx *schemas.BifrostContext, key s
 
 	var sarvamResp SarvamTranscriptionResponse
 	pt, ph := providerUtils.StartResponseParseSpan(ctx)
-	umErr := sonic.Unmarshal(responseBody, &sarvamResp)
+	umErr := schemas.Unmarshal(responseBody, &sarvamResp)
 	if pt != nil {
 		if umErr != nil {
 			pt.EndSpan(ph, schemas.SpanStatusError, "response parse failed")
@@ -534,7 +533,7 @@ func (provider *SarvamProvider) Transcription(ctx *schemas.BifrostContext, key s
 
 	if providerUtils.ShouldSendBackRawResponse(ctx, provider.sendBackRawResponse) {
 		var rawResponse interface{}
-		if err := sonic.Unmarshal(responseBody, &rawResponse); err != nil {
+		if err := schemas.Unmarshal(responseBody, &rawResponse); err != nil {
 			rawResponse = string(responseBody)
 		}
 		response.ExtraFields.RawResponse = rawResponse

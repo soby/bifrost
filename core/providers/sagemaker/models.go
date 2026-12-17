@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	schemas "github.com/maximhq/bifrost/core/schemas"
 	"github.com/valyala/fasthttp"
@@ -52,7 +51,7 @@ func (provider *SageMakerProvider) listEndpoints(ctx *schemas.BifrostContext, ke
 
 // listEndpointsPage sends one SigV4-signed ListEndpoints call.
 func (provider *SageMakerProvider) listEndpointsPage(ctx *schemas.BifrostContext, creds aws.Credentials, region, nextToken string) (*sageMakerListEndpointsResponse, *schemas.BifrostError) {
-	body, err := sonic.Marshal(sageMakerListEndpointsRequest{MaxResults: listEndpointsPageSize, NextToken: nextToken, StatusEquals: "InService"})
+	body, err := schemas.Marshal(sageMakerListEndpointsRequest{MaxResults: listEndpointsPageSize, NextToken: nextToken, StatusEquals: "InService"})
 	if err != nil {
 		return nil, providerUtils.NewBifrostOperationError("failed to marshal sagemaker ListEndpoints request", err)
 	}
@@ -84,7 +83,7 @@ func (provider *SageMakerProvider) listEndpointsPage(ctx *schemas.BifrostContext
 		return nil, providerUtils.NewProviderAPIError("sagemaker ListEndpoints failed: "+string(resp.Body()), nil, resp.StatusCode(), nil, nil)
 	}
 	var parsed sageMakerListEndpointsResponse
-	if err := sonic.Unmarshal(resp.Body(), &parsed); err != nil {
+	if err := schemas.Unmarshal(resp.Body(), &parsed); err != nil {
 		return nil, providerUtils.NewBifrostOperationError("failed to parse sagemaker ListEndpoints response", err)
 	}
 	return &parsed, nil

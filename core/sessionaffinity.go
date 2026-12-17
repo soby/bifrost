@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/schemas"
 )
 
@@ -513,7 +512,7 @@ func SessionStateString(kv schemas.KVStore, key string) (string, bool) {
 	case string:
 		value = v
 	case []byte:
-		if err := sonic.Unmarshal(v, &value); err != nil {
+		if err := schemas.Unmarshal(v, &value); err != nil {
 			value = string(v)
 		}
 	}

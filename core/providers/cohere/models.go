@@ -3,8 +3,6 @@ package cohere
 import (
 	"strings"
 
-	"github.com/bytedance/sonic"
-
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	"github.com/maximhq/bifrost/core/schemas"
 )
@@ -22,13 +20,13 @@ type CohereRerankDocument struct {
 // into Metadata so passthrough fields survive a round trip.
 func (d *CohereRerankDocument) UnmarshalJSON(data []byte) error {
 	var text string
-	if err := sonic.Unmarshal(data, &text); err == nil {
+	if err := schemas.Unmarshal(data, &text); err == nil {
 		*d = CohereRerankDocument{Text: text}
 		return nil
 	}
 
 	var fields map[string]interface{}
-	if err := sonic.Unmarshal(data, &fields); err != nil {
+	if err := schemas.Unmarshal(data, &fields); err != nil {
 		return err
 	}
 
@@ -82,7 +80,7 @@ func (r CohereRerankRequest) MarshalJSON() ([]byte, error) {
 	for i, doc := range r.Documents {
 		documents[i] = doc.Text
 	}
-	return sonic.Marshal(struct {
+	return schemas.Marshal(struct {
 		alias
 		Documents []string `json:"documents"`
 	}{

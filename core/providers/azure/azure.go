@@ -20,7 +20,6 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/policy"
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/providers/anthropic"
 	"github.com/maximhq/bifrost/core/providers/openai"
 	"github.com/maximhq/bifrost/core/providers/typesafe"
@@ -1083,12 +1082,12 @@ func (provider *AzureProvider) SpeechStream(ctx *schemas.BifrostContext, postHoo
 					// distinct convert step to time here.
 					var response schemas.BifrostSpeechStreamResponse
 					parseStart := time.Now()
-					err := sonic.Unmarshal(audioData, &response)
+					err := schemas.Unmarshal(audioData, &response)
 					schemas.AddStreamParse(ctx, time.Since(parseStart))
 					// Error envelopes can decode successfully into an empty speech response.
 					if providerUtils.JSONFieldExists(audioData, "error") {
 						var bifrostErr schemas.BifrostError
-						if errParseErr := sonic.Unmarshal(audioData, &bifrostErr); errParseErr == nil {
+						if errParseErr := schemas.Unmarshal(audioData, &bifrostErr); errParseErr == nil {
 							if bifrostErr.Error != nil &&
 								(bifrostErr.Error.Message != "" ||
 									bifrostErr.Error.Code != nil || bifrostErr.Error.Type != nil) {
@@ -2822,7 +2821,7 @@ func (provider *AzureProvider) BatchResults(ctx *schemas.BifrostContext, keys []
 	var results []schemas.BatchResultItem
 	parseResult := providerUtils.ParseJSONL(content, func(line []byte) error {
 		var resultItem schemas.BatchResultItem
-		if err := sonic.Unmarshal(line, &resultItem); err != nil {
+		if err := schemas.Unmarshal(line, &resultItem); err != nil {
 			provider.logger.Warn("failed to parse batch result line: %v", err)
 			return err
 		}

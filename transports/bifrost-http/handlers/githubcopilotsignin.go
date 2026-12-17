@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	"github.com/maximhq/bifrost/core/network"
 	"github.com/maximhq/bifrost/core/schemas"
@@ -127,7 +126,7 @@ func (h *GithubCopilotSignInHandler) poll(ctx *fasthttp.RequestCtx) {
 	var req struct {
 		DeviceCode string `json:"device_code"`
 	}
-	if err := sonic.Unmarshal(ctx.PostBody(), &req); err != nil || strings.TrimSpace(req.DeviceCode) == "" {
+	if err := schemas.Unmarshal(ctx.PostBody(), &req); err != nil || strings.TrimSpace(req.DeviceCode) == "" {
 		SendError(ctx, fasthttp.StatusBadRequest, "device_code is required")
 		return
 	}

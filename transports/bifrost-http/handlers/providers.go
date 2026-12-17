@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/fasthttp/router"
 	bifrost "github.com/maximhq/bifrost/core"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
@@ -383,7 +382,7 @@ func sendPayloadDecodeError(ctx *fasthttp.RequestCtx) {
 
 func (h *ProviderHandler) addProvider(ctx *fasthttp.RequestCtx) {
 	var payload providerCreatePayload
-	if err := sonic.Unmarshal(ctx.PostBody(), &payload); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &payload); err != nil {
 		sendPayloadDecodeError(ctx)
 		return
 	}
@@ -572,7 +571,7 @@ func (h *ProviderHandler) updateProvider(ctx *fasthttp.RequestCtx) {
 		providerUpdatePayload
 	}{}
 
-	if err := sonic.Unmarshal(ctx.PostBody(), &payload); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &payload); err != nil {
 		sendPayloadDecodeError(ctx)
 		return
 	}
@@ -582,7 +581,7 @@ func (h *ProviderHandler) updateProvider(ctx *fasthttp.RequestCtx) {
 	// different requests: omitting means "leave this alone", null means "clear it".
 	// Only a second pass over the raw body can tell them apart.
 	var bodyFields map[string]json.RawMessage
-	if err := sonic.Unmarshal(ctx.PostBody(), &bodyFields); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &bodyFields); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 		return
 	}
@@ -1828,7 +1827,7 @@ func validateRetryBackoff(networkConfig *schemas.NetworkConfig) error {
 // the column for that (model, provider).
 func (h *ProviderHandler) upsertModelCatalogEntries(ctx *fasthttp.RequestCtx) {
 	var payload []ModelPricingAttributesEntry
-	if err := sonic.Unmarshal(ctx.PostBody(), &payload); err != nil {
+	if err := schemas.Unmarshal(ctx.PostBody(), &payload); err != nil {
 		SendError(ctx, fasthttp.StatusBadRequest, "Invalid request payload")
 		return
 	}

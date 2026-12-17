@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/schemas"
 )
 
@@ -250,19 +249,19 @@ func convertWords(words []ElevenlabsSpeechToTextWord) ([]schemas.TranscriptionWo
 
 func parseTranscriptionResponse(body []byte) ([]ElevenlabsSpeechToTextChunkResponse, error) {
 	var multichannel ElevenlabsMultichannelSpeechToTextResponse
-	if err := sonic.Unmarshal(body, &multichannel); err == nil && len(multichannel.Transcripts) > 0 {
+	if err := schemas.Unmarshal(body, &multichannel); err == nil && len(multichannel.Transcripts) > 0 {
 		return multichannel.Transcripts, nil
 	}
 
 	var single ElevenlabsSpeechToTextChunkResponse
-	if err := sonic.Unmarshal(body, &single); err == nil {
+	if err := schemas.Unmarshal(body, &single); err == nil {
 		if single.LanguageCode != "" || single.Text != "" || len(single.Words) > 0 {
 			return []ElevenlabsSpeechToTextChunkResponse{single}, nil
 		}
 	}
 
 	var webhook ElevenlabsSpeechToTextWebhookResponse
-	if err := sonic.Unmarshal(body, &webhook); err == nil && strings.TrimSpace(webhook.Message) != "" {
+	if err := schemas.Unmarshal(body, &webhook); err == nil && strings.TrimSpace(webhook.Message) != "" {
 		return nil, errors.New(webhook.Message)
 	}
 

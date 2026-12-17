@@ -17,7 +17,6 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream"
 	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
-	"github.com/bytedance/sonic"
 	providerUtils "github.com/maximhq/bifrost/core/providers/utils"
 	schemas "github.com/maximhq/bifrost/core/schemas"
 )
@@ -382,7 +381,7 @@ func (c *bedrockRealtimeConn) run(req *http.Request, body *io.PipeReader) {
 			var chunk struct {
 				Bytes []byte `json:"bytes"`
 			}
-			if err := sonic.Unmarshal(message.Payload, &chunk); err != nil {
+			if err := schemas.Unmarshal(message.Payload, &chunk); err != nil {
 				c.reportFailure(bedrockRealtimeError(502, "failed to decode Nova Sonic event chunk", err))
 				_ = body.CloseWithError(err)
 				return

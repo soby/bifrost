@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/schemas"
 )
 
@@ -152,19 +151,13 @@ func (r *BedrockConverseRequest) UnmarshalJSON(data []byte) error {
 	type Alias BedrockConverseRequest
 
 	// First, unmarshal into the alias to populate all known fields
-	aux := &struct {
-		*Alias
-	}{
-		Alias: (*Alias)(r),
-	}
-
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, (*Alias)(r)); err != nil {
 		return err
 	}
 
 	// Parse JSON to extract unknown fields
 	var rawData map[string]json.RawMessage
-	if err := sonic.Unmarshal(data, &rawData); err != nil {
+	if err := schemas.Unmarshal(data, &rawData); err != nil {
 		return err
 	}
 
@@ -839,9 +832,9 @@ type BedrockInvokeToolReference struct {
 func (b BedrockInvokeMessagesContentBlock) MarshalJSON() ([]byte, error) {
 	type alias BedrockInvokeMessagesContentBlock
 	if b.Type != "thinking" || b.Thinking != "" {
-		return sonic.Marshal(alias(b))
+		return schemas.Marshal(alias(b))
 	}
-	return sonic.Marshal(struct {
+	return schemas.Marshal(struct {
 		alias
 		Thinking string `json:"thinking"`
 	}{alias: alias(b), Thinking: b.Thinking})

@@ -3,8 +3,8 @@ package ollama
 import (
 	"bytes"
 	"fmt"
+	"github.com/maximhq/bifrost/core/schemas"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/providers/typesafe"
 )
 
@@ -32,10 +32,10 @@ func (k OllamaKeepAlive) MarshalJSON() ([]byte, error) {
 		return nil, fmt.Errorf("both keep_alive duration and seconds are set; only one should be non-nil")
 	}
 	if k.Duration != nil {
-		return sonic.Marshal(*k.Duration)
+		return schemas.Marshal(*k.Duration)
 	}
 	if k.Seconds != nil {
-		return sonic.Marshal(*k.Seconds)
+		return schemas.Marshal(*k.Seconds)
 	}
 	return []byte("null"), nil
 }
@@ -50,14 +50,14 @@ func (k *OllamaKeepAlive) UnmarshalJSON(data []byte) error {
 	}
 	if trimmed[0] == '"' {
 		var duration string
-		if err := sonic.Unmarshal(trimmed, &duration); err != nil {
+		if err := schemas.Unmarshal(trimmed, &duration); err != nil {
 			return err
 		}
 		k.Duration = &duration
 		return nil
 	}
 	var seconds float64
-	if err := sonic.Unmarshal(trimmed, &seconds); err != nil {
+	if err := schemas.Unmarshal(trimmed, &seconds); err != nil {
 		return fmt.Errorf("keep_alive must be a duration string such as \"5m\" or a number of seconds")
 	}
 	k.Seconds = &seconds

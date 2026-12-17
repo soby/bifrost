@@ -1,10 +1,9 @@
 package runware
 
 import (
+	"github.com/maximhq/bifrost/core/schemas"
 	"strconv"
 	"strings"
-
-	"github.com/bytedance/sonic"
 )
 
 // Runware requires explicit pixel dimensions; default when the caller omits a size.
@@ -94,7 +93,7 @@ func runwareSettings(value interface{}) (map[string]interface{}, bool) {
 		return v, len(v) > 0
 	case string:
 		var settings map[string]interface{}
-		if err := sonic.Unmarshal([]byte(v), &settings); err == nil && len(settings) > 0 {
+		if err := schemas.Unmarshal([]byte(v), &settings); err == nil && len(settings) > 0 {
 			return settings, true
 		}
 	}

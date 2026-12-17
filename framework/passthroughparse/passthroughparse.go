@@ -18,7 +18,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	"github.com/maximhq/bifrost/core/providers/anthropic"
 	"github.com/maximhq/bifrost/core/providers/gemini"
 	"github.com/maximhq/bifrost/core/providers/openai"
@@ -274,37 +273,37 @@ func parseRequest(format wireFormat, requestType schemas.RequestType, body []byt
 		switch requestType {
 		case schemas.ChatCompletionRequest:
 			var native openai.OpenAIChatRequest
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostRequest{RequestType: requestType, ChatRequest: native.ToBifrostChatRequest(ctx)}, nil
 		case schemas.ResponsesRequest:
 			var native openai.OpenAIResponsesRequest
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostRequest{RequestType: requestType, ResponsesRequest: native.ToBifrostResponsesRequest(ctx)}, nil
 		case schemas.TextCompletionRequest:
 			var native openai.OpenAITextCompletionRequest
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostRequest{RequestType: requestType, TextCompletionRequest: native.ToBifrostTextCompletionRequest(ctx)}, nil
 		case schemas.EmbeddingRequest:
 			var native openai.OpenAIEmbeddingRequest
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostRequest{RequestType: requestType, EmbeddingRequest: native.ToBifrostEmbeddingRequest(ctx)}, nil
 		case schemas.SpeechRequest:
 			var native openai.OpenAISpeechRequest
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostRequest{RequestType: requestType, SpeechRequest: native.ToBifrostSpeechRequest(ctx)}, nil
 		case schemas.ImageGenerationRequest:
 			var native openai.OpenAIImageGenerationRequest
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostRequest{RequestType: requestType, ImageGenerationRequest: native.ToBifrostImageGenerationRequest(ctx)}, nil
@@ -316,7 +315,7 @@ func parseRequest(format wireFormat, requestType schemas.RequestType, body []byt
 		switch requestType {
 		case schemas.ResponsesRequest, schemas.CountTokensRequest:
 			var native anthropic.AnthropicMessageRequest
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			converted := native.ToBifrostResponsesRequest(ctx)
@@ -326,7 +325,7 @@ func parseRequest(format wireFormat, requestType schemas.RequestType, body []byt
 			return &schemas.BifrostRequest{RequestType: requestType, ResponsesRequest: converted}, nil
 		case schemas.TextCompletionRequest:
 			var native anthropic.AnthropicTextRequest
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostRequest{RequestType: requestType, TextCompletionRequest: native.ToBifrostTextCompletionRequest(ctx)}, nil
@@ -335,13 +334,13 @@ func parseRequest(format wireFormat, requestType schemas.RequestType, body []byt
 		switch requestType {
 		case schemas.ResponsesRequest:
 			var native gemini.GeminiGenerationRequest
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostRequest{RequestType: requestType, ResponsesRequest: native.ToBifrostResponsesRequest(ctx)}, nil
 		case schemas.CountTokensRequest:
 			var native gemini.GeminiCountTokensRequest
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostRequest{RequestType: requestType, CountTokensRequest: native.ToGeminiGenerationRequest().ToBifrostResponsesRequest(ctx)}, nil
@@ -350,7 +349,7 @@ func parseRequest(format wireFormat, requestType schemas.RequestType, body []byt
 		case schemas.ImageGenerationRequest:
 			// :predict on an Imagen model; the request carries the prompt per instance.
 			var native gemini.GeminiImagenRequest
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			if len(native.Instances) == 0 || native.Instances[0].Prompt == "" {
@@ -376,13 +375,13 @@ func parseGeminiEmbeddingRequest(ctx *schemas.BifrostContext, body []byte) (*sch
 	)
 	if providerUtils.JSONFieldExists(body, "requests") {
 		var native gemini.GeminiBatchEmbeddingRequest
-		if err := sonic.Unmarshal(body, &native); err != nil {
+		if err := schemas.Unmarshal(body, &native); err != nil {
 			return nil, err
 		}
 		converted, err = native.ToBifrostEmbeddingRequest(ctx)
 	} else {
 		var native gemini.GeminiEmbeddingRequest
-		if err := sonic.Unmarshal(body, &native); err != nil {
+		if err := schemas.Unmarshal(body, &native); err != nil {
 			return nil, err
 		}
 		converted, err = native.ToBifrostEmbeddingRequest(ctx)
@@ -400,31 +399,31 @@ func parseResponse(format wireFormat, requestType schemas.RequestType, model str
 		switch requestType {
 		case schemas.ChatCompletionRequest:
 			var resp schemas.BifrostChatResponse
-			if err := sonic.Unmarshal(body, &resp); err != nil {
+			if err := schemas.Unmarshal(body, &resp); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostResponse{ChatResponse: &resp}, nil
 		case schemas.ResponsesRequest:
 			var resp schemas.BifrostResponsesResponse
-			if err := sonic.Unmarshal(body, &resp); err != nil {
+			if err := schemas.Unmarshal(body, &resp); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostResponse{ResponsesResponse: &resp}, nil
 		case schemas.TextCompletionRequest:
 			var resp schemas.BifrostTextCompletionResponse
-			if err := sonic.Unmarshal(body, &resp); err != nil {
+			if err := schemas.Unmarshal(body, &resp); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostResponse{TextCompletionResponse: &resp}, nil
 		case schemas.EmbeddingRequest:
 			var resp schemas.BifrostEmbeddingResponse
-			if err := sonic.Unmarshal(body, &resp); err != nil {
+			if err := schemas.Unmarshal(body, &resp); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostResponse{EmbeddingResponse: &resp}, nil
 		case schemas.ImageGenerationRequest, schemas.ImageEditRequest, schemas.ImageVariationRequest:
 			var resp schemas.BifrostImageGenerationResponse
-			if err := sonic.Unmarshal(body, &resp); err != nil {
+			if err := schemas.Unmarshal(body, &resp); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostResponse{ImageGenerationResponse: &resp}, nil
@@ -434,7 +433,7 @@ func parseResponse(format wireFormat, requestType schemas.RequestType, model str
 				return nil, nil
 			}
 			var resp schemas.BifrostTranscriptionResponse
-			if err := sonic.Unmarshal(body, &resp); err != nil {
+			if err := schemas.Unmarshal(body, &resp); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostResponse{TranscriptionResponse: &resp}, nil
@@ -443,19 +442,19 @@ func parseResponse(format wireFormat, requestType schemas.RequestType, model str
 		switch requestType {
 		case schemas.ResponsesRequest:
 			var native anthropic.AnthropicMessageResponse
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostResponse{ResponsesResponse: native.ToBifrostResponsesResponse(ctx)}, nil
 		case schemas.TextCompletionRequest:
 			var native anthropic.AnthropicTextResponse
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostResponse{TextCompletionResponse: native.ToBifrostTextCompletionResponse()}, nil
 		case schemas.CountTokensRequest:
 			var native anthropic.AnthropicCountTokensResponse
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostResponse{CountTokensResponse: native.ToBifrostCountTokensResponse(model)}, nil
@@ -464,13 +463,13 @@ func parseResponse(format wireFormat, requestType schemas.RequestType, model str
 		switch requestType {
 		case schemas.ResponsesRequest:
 			var native gemini.GenerateContentResponse
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostResponse{ResponsesResponse: native.ToResponsesBifrostResponsesResponse()}, nil
 		case schemas.CountTokensRequest:
 			var native gemini.GeminiCountTokensResponse
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			return &schemas.BifrostResponse{CountTokensResponse: native.ToBifrostCountTokensResponse(model)}, nil
@@ -478,7 +477,7 @@ func parseResponse(format wireFormat, requestType schemas.RequestType, model str
 			if providerUtils.JSONFieldExists(body, "predictions") {
 				// Vertex embedding model on :predict.
 				var native vertex.VertexEmbeddingResponse
-				if err := sonic.Unmarshal(body, &native); err != nil {
+				if err := schemas.Unmarshal(body, &native); err != nil {
 					return nil, err
 				}
 				converted := native.ToBifrostEmbeddingResponse()
@@ -488,7 +487,7 @@ func parseResponse(format wireFormat, requestType schemas.RequestType, model str
 				return &schemas.BifrostResponse{EmbeddingResponse: converted}, nil
 			}
 			var native gemini.GeminiEmbeddingResponse
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			converted := gemini.ToBifrostEmbeddingResponse(&native, model)
@@ -498,7 +497,7 @@ func parseResponse(format wireFormat, requestType schemas.RequestType, model str
 			return &schemas.BifrostResponse{EmbeddingResponse: converted}, nil
 		case schemas.ImageGenerationRequest:
 			var native gemini.GeminiImagenResponse
-			if err := sonic.Unmarshal(body, &native); err != nil {
+			if err := schemas.Unmarshal(body, &native); err != nil {
 				return nil, err
 			}
 			// :predict also serves non-Imagen models; only a response that carried images is one.
@@ -517,7 +516,7 @@ func parseResponse(format wireFormat, requestType schemas.RequestType, model str
 // video instances carry media the log does not need to repeat, so they are left out.
 func parseVertexPredictEmbeddingRequest(body []byte) (*schemas.BifrostRequest, error) {
 	var native vertex.VertexEmbeddingRequest
-	if err := sonic.Unmarshal(body, &native); err != nil {
+	if err := schemas.Unmarshal(body, &native); err != nil {
 		return nil, err
 	}
 	var input []schemas.EmbeddingInputItem

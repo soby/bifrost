@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	bifrost "github.com/maximhq/bifrost/core"
 
 	"github.com/maximhq/bifrost/core/providers/gemini"
@@ -181,12 +180,12 @@ func CreateGenAIRouteConfigs(pathPrefix string) []RouteConfig {
 				if geminiReq.Batch.InputConfig.Requests != nil && len(geminiReq.Batch.InputConfig.Requests.Requests) > 0 {
 					requests = make([]schemas.BatchRequestItem, len(geminiReq.Batch.InputConfig.Requests.Requests))
 					for i, geminiItem := range geminiReq.Batch.InputConfig.Requests.Requests {
-						reqBytes, err := sonic.Marshal(geminiItem.Request)
+						reqBytes, err := schemas.Marshal(geminiItem.Request)
 						if err != nil {
 							return nil, err
 						}
 						body := map[string]interface{}{}
-						if err := sonic.Unmarshal(reqBytes, &body); err != nil {
+						if err := schemas.Unmarshal(reqBytes, &body); err != nil {
 							return nil, err
 						}
 
@@ -373,7 +372,7 @@ func CreateGenAIFileRouteConfigs(pathPrefix string, handlerStore lib.HandlerStor
 			}
 			// Step 1: body is JSON metadata.
 			if body := ctx.Request.Body(); len(body) > 0 {
-				return sonic.Unmarshal(body, r)
+				return schemas.Unmarshal(body, r)
 			}
 			return nil
 		},
@@ -1871,7 +1870,7 @@ func extractModelAndRequestType(ctx *fasthttp.RequestCtx) (string, schemas.Reque
 
 	// Create a proper GeminiGenerationRequest to detect request type
 	geminiReq := &gemini.GeminiGenerationRequest{}
-	if err := sonic.Unmarshal(ctx.Request.Body(), geminiReq); err != nil {
+	if err := schemas.Unmarshal(ctx.Request.Body(), geminiReq); err != nil {
 		return modelStr, ""
 	}
 

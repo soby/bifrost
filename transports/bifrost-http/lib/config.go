@@ -23,7 +23,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/agent"
@@ -7281,22 +7280,22 @@ func ResolveFrameworkPricingConfig(
 	}
 
 	return &configstoreTables.TableFrameworkConfig{
-		ID:                     configID,
-		PricingURL:             resolvedPricingURL,
-		PricingSyncInterval:    resolvedSyncSeconds,
-		ModelParametersURL:     resolvedModelParametersURL,
-		MCPLibraryURL:          resolvedMCPLibraryURL,
-		MCPLibrarySyncInterval: resolvedMCPLibrarySyncInterval,
-		LiveModelsSyncInterval: resolvedLiveModelsSyncInterval,
-		ConfigHash:             persistedHash,
-	}, &modelcatalog.Config{
-		PricingURL:             resolvedPricingURL,
-		PricingSyncInterval:    resolvedSyncSeconds,
-		ModelParametersURL:     resolvedModelParametersURL,
-		MCPLibraryURL:          resolvedMCPLibraryURL,
-		MCPLibrarySyncInterval: resolvedMCPLibrarySyncInterval,
-		LiveModelsSyncInterval: resolvedLiveModelsSyncInterval,
-	}, needsDBUpdate
+			ID:                     configID,
+			PricingURL:             resolvedPricingURL,
+			PricingSyncInterval:    resolvedSyncSeconds,
+			ModelParametersURL:     resolvedModelParametersURL,
+			MCPLibraryURL:          resolvedMCPLibraryURL,
+			MCPLibrarySyncInterval: resolvedMCPLibrarySyncInterval,
+			LiveModelsSyncInterval: resolvedLiveModelsSyncInterval,
+			ConfigHash:             persistedHash,
+		}, &modelcatalog.Config{
+			PricingURL:             resolvedPricingURL,
+			PricingSyncInterval:    resolvedSyncSeconds,
+			ModelParametersURL:     resolvedModelParametersURL,
+			MCPLibraryURL:          resolvedMCPLibraryURL,
+			MCPLibrarySyncInterval: resolvedMCPLibrarySyncInterval,
+			LiveModelsSyncInterval: resolvedLiveModelsSyncInterval,
+		}, needsDBUpdate
 }
 
 // initFrameworkConfig initializes framework config and pricing manager from file
@@ -10633,16 +10632,16 @@ func ValidateInjectedToolsBody(body []byte) error {
 	var payload struct {
 		InjectedTools json.RawMessage `json:"injected_tools"`
 	}
-	if sonic.Unmarshal(body, &payload) != nil || len(payload.InjectedTools) == 0 || string(payload.InjectedTools) == "null" {
+	if schemas.Unmarshal(body, &payload) != nil || len(payload.InjectedTools) == 0 || string(payload.InjectedTools) == "null" {
 		return nil
 	}
 	var entries []json.RawMessage
-	if sonic.Unmarshal(payload.InjectedTools, &entries) != nil {
+	if schemas.Unmarshal(payload.InjectedTools, &entries) != nil {
 		return fmt.Errorf("injected tools validation failed: injected_tools must be an array")
 	}
 	for i, entry := range entries {
 		var fields map[string]json.RawMessage
-		if string(entry) == "null" || sonic.Unmarshal(entry, &fields) != nil {
+		if string(entry) == "null" || schemas.Unmarshal(entry, &fields) != nil {
 			return fmt.Errorf("injected tools validation failed: injected_tools[%d] must be an object", i)
 		}
 		for _, field := range slices.Sorted(maps.Keys(fields)) {
@@ -10663,11 +10662,11 @@ func ValidatePassthroughBody(body []byte) error {
 	var payload struct {
 		Passthrough json.RawMessage `json:"passthrough"`
 	}
-	if sonic.Unmarshal(body, &payload) != nil || len(payload.Passthrough) == 0 || string(payload.Passthrough) == "null" {
+	if schemas.Unmarshal(body, &payload) != nil || len(payload.Passthrough) == 0 || string(payload.Passthrough) == "null" {
 		return nil
 	}
 	var fields map[string]json.RawMessage
-	if sonic.Unmarshal(payload.Passthrough, &fields) != nil {
+	if schemas.Unmarshal(payload.Passthrough, &fields) != nil {
 		return fmt.Errorf("passthrough must be an object")
 	}
 	for _, field := range slices.Sorted(maps.Keys(fields)) {
@@ -10680,12 +10679,12 @@ func ValidatePassthroughBody(body []byte) error {
 		return fmt.Errorf("passthrough.allowed_routes is required; use [] to forward no routes")
 	}
 	var rules []json.RawMessage
-	if sonic.Unmarshal(routes, &rules) != nil {
+	if schemas.Unmarshal(routes, &rules) != nil {
 		return fmt.Errorf("passthrough.allowed_routes must be an array")
 	}
 	for i, rule := range rules {
 		var ruleFields map[string]json.RawMessage
-		if string(rule) == "null" || sonic.Unmarshal(rule, &ruleFields) != nil {
+		if string(rule) == "null" || schemas.Unmarshal(rule, &ruleFields) != nil {
 			return fmt.Errorf("passthrough.allowed_routes[%d] must be an object", i)
 		}
 		for _, field := range slices.Sorted(maps.Keys(ruleFields)) {
@@ -10893,11 +10892,11 @@ func semanticCacheConfigDimension(configMap map[string]interface{}) (int, bool, 
 
 func DeepCopy[T any](in T) (T, error) {
 	var out T
-	b, err := sonic.Marshal(in)
+	b, err := schemas.Marshal(in)
 	if err != nil {
 		return out, err
 	}
-	err = sonic.Unmarshal(b, &out)
+	err = schemas.Unmarshal(b, &out)
 	return out, err
 }
 

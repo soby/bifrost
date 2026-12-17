@@ -156,8 +156,8 @@ type GeminiGenerationRequest struct {
 // fields (contents, model, tools, labels) are spelled identically either way.
 func (g *GeminiGenerationRequest) UnmarshalJSON(data []byte) error {
 	type Alias GeminiGenerationRequest
-	aux := &struct {
-		*Alias
+	var aux struct {
+		Alias
 		// snake_case alternatives
 		SystemInstructionSnake *Content          `json:"system_instruction,omitempty"`
 		GenerationConfigSnake  *GenerationConfig `json:"generation_config,omitempty"`
@@ -166,13 +166,13 @@ func (g *GeminiGenerationRequest) UnmarshalJSON(data []byte) error {
 		CachedContentSnake     string            `json:"cached_content,omitempty"`
 		ServiceTierSnake       ServiceTier       `json:"service_tier,omitempty"`
 		ContinuationTokenSnake string            `json:"continuation_token,omitempty"`
-	}{
-		Alias: (*Alias)(g),
 	}
+	aux.Alias = Alias(*g)
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*g = GeminiGenerationRequest(aux.Alias)
 
 	// camelCase is canonical, so it wins when the KEY is present - regardless of the value it
 	// carries. Testing the decoded value instead would read an explicitly-sent empty
@@ -220,7 +220,7 @@ func (s GeminiSessionID) MarshalJSON() ([]byte, error) {
 	if s.Numeric {
 		return []byte(s.Value), nil
 	}
-	return sonic.Marshal(s.Value)
+	return schemas.Marshal(s.Value)
 }
 
 // UnmarshalJSON accepts a string or a number.
@@ -314,16 +314,16 @@ type FunctionCallingConfig struct {
 // functioncallingconfigalias_test.go.
 func (f *FunctionCallingConfig) UnmarshalJSON(data []byte) error {
 	type Alias FunctionCallingConfig
-	aux := &struct {
-		*Alias
+	var aux struct {
+		Alias
 		AllowedFunctionNamesSnake []string `json:"allowed_function_names,omitempty"`
-	}{
-		Alias: (*Alias)(f),
 	}
+	aux.Alias = Alias(*f)
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*f = FunctionCallingConfig(aux.Alias)
 
 	// Use snake_case only where camelCase was absent.
 	if f.AllowedFunctionNames == nil && aux.AllowedFunctionNamesSnake != nil {
@@ -391,19 +391,19 @@ type ToolConfig struct {
 // UnmarshalJSON handles both camelCase and snake_case
 func (t *ToolConfig) UnmarshalJSON(data []byte) error {
 	type Alias ToolConfig
-	aux := &struct {
-		*Alias
+	var aux struct {
+		Alias
 		// snake_case alternatives
 		FunctionCallingConfigSnake            *FunctionCallingConfig `json:"function_calling_config,omitempty"`
 		RetrievalConfigSnake                  *RetrievalConfig       `json:"retrieval_config,omitempty"`
 		IncludeServerSideToolInvocationsSnake *bool                  `json:"include_server_side_tool_invocations,omitempty"`
-	}{
-		Alias: (*Alias)(t),
 	}
+	aux.Alias = Alias(*t)
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*t = ToolConfig(aux.Alias)
 
 	// Use snake_case if camelCase wasn't provided
 	if t.FunctionCallingConfig == nil && aux.FunctionCallingConfigSnake != nil {
@@ -488,20 +488,20 @@ type Interval struct {
 func (i *Interval) UnmarshalJSON(data []byte) error {
 	// Try both camelCase and snake_case
 	type Alias Interval
-	aux := &struct {
+	var aux struct {
 		StartTime *time.Time `json:"startTime,omitempty"`
 		EndTime   *time.Time `json:"endTime,omitempty"`
 		// snake_case alternatives
 		StartTimeSnake *time.Time `json:"start_time,omitempty"`
 		EndTimeSnake   *time.Time `json:"end_time,omitempty"`
-		*Alias
-	}{
-		Alias: (*Alias)(i),
+		Alias
 	}
+	aux.Alias = Alias(*i)
 
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*i = Interval(aux.Alias)
 
 	// Prefer camelCase, fallback to snake_case
 	if !reflect.ValueOf(aux.StartTime).IsZero() {
@@ -558,18 +558,18 @@ type SearchTypes struct {
 // UnmarshalJSON handles both camelCase and snake_case
 func (s *SearchTypes) UnmarshalJSON(data []byte) error {
 	type Alias SearchTypes
-	aux := &struct {
-		*Alias
+	var aux struct {
+		Alias
 		// snake_case alternatives
 		WebSearchSnake   *WebSearch   `json:"web_search,omitempty"`
 		ImageSearchSnake *ImageSearch `json:"image_search,omitempty"`
-	}{
-		Alias: (*Alias)(s),
 	}
+	aux.Alias = Alias(*s)
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*s = SearchTypes(aux.Alias)
 
 	// Use snake_case if camelCase wasn't provided
 	if s.WebSearch == nil && aux.WebSearchSnake != nil {
@@ -597,19 +597,19 @@ type GoogleSearch struct {
 // UnmarshalJSON handles both camelCase and snake_case
 func (g *GoogleSearch) UnmarshalJSON(data []byte) error {
 	type Alias GoogleSearch
-	aux := &struct {
-		*Alias
+	var aux struct {
+		Alias
 		// snake_case alternatives
 		TimeRangeFilterSnake *Interval    `json:"time_range_filter,omitempty"`
 		ExcludeDomainsSnake  []string     `json:"exclude_domains,omitempty"`
 		SearchTypesSnake     *SearchTypes `json:"search_types,omitempty"`
-	}{
-		Alias: (*Alias)(g),
 	}
+	aux.Alias = Alias(*g)
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*g = GoogleSearch(aux.Alias)
 
 	// Use snake_case if camelCase wasn't provided
 	if g.TimeRangeFilter == nil && aux.TimeRangeFilterSnake != nil {
@@ -972,7 +972,7 @@ func nativeToolJSON(data []byte) json.RawMessage {
 
 func (r *Retrieval) UnmarshalJSON(data []byte) error {
 	type alias Retrieval
-	if err := sonic.Unmarshal(data, (*alias)(r)); err != nil {
+	if err := schemas.Unmarshal(data, (*alias)(r)); err != nil {
 		return err
 	}
 	r.raw = nativeToolJSON(data)
@@ -989,7 +989,7 @@ func (r Retrieval) MarshalJSON() ([]byte, error) {
 
 func (g *GoogleSearchRetrieval) UnmarshalJSON(data []byte) error {
 	type alias GoogleSearchRetrieval
-	if err := sonic.Unmarshal(data, (*alias)(g)); err != nil {
+	if err := schemas.Unmarshal(data, (*alias)(g)); err != nil {
 		return err
 	}
 	g.raw = nativeToolJSON(data)
@@ -1006,7 +1006,7 @@ func (g GoogleSearchRetrieval) MarshalJSON() ([]byte, error) {
 
 func (e *EnterpriseWebSearch) UnmarshalJSON(data []byte) error {
 	type alias EnterpriseWebSearch
-	if err := sonic.Unmarshal(data, (*alias)(e)); err != nil {
+	if err := schemas.Unmarshal(data, (*alias)(e)); err != nil {
 		return err
 	}
 	e.raw = nativeToolJSON(data)
@@ -1023,7 +1023,7 @@ func (e EnterpriseWebSearch) MarshalJSON() ([]byte, error) {
 
 func (g *GoogleMaps) UnmarshalJSON(data []byte) error {
 	type alias GoogleMaps
-	if err := sonic.Unmarshal(data, (*alias)(g)); err != nil {
+	if err := schemas.Unmarshal(data, (*alias)(g)); err != nil {
 		return err
 	}
 	g.raw = nativeToolJSON(data)
@@ -1040,7 +1040,7 @@ func (g GoogleMaps) MarshalJSON() ([]byte, error) {
 
 func (u *URLContext) UnmarshalJSON(data []byte) error {
 	type alias URLContext
-	if err := sonic.Unmarshal(data, (*alias)(u)); err != nil {
+	if err := schemas.Unmarshal(data, (*alias)(u)); err != nil {
 		return err
 	}
 	u.raw = nativeToolJSON(data)
@@ -1056,7 +1056,7 @@ func (u URLContext) MarshalJSON() ([]byte, error) {
 
 func (c *ToolComputerUse) UnmarshalJSON(data []byte) error {
 	type alias ToolComputerUse
-	if err := sonic.Unmarshal(data, (*alias)(c)); err != nil {
+	if err := schemas.Unmarshal(data, (*alias)(c)); err != nil {
 		return err
 	}
 	c.raw = nativeToolJSON(data)
@@ -1109,8 +1109,8 @@ type Tool struct {
 // UnmarshalJSON handles both camelCase and snake_case
 func (t *Tool) UnmarshalJSON(data []byte) error {
 	type Alias Tool
-	aux := &struct {
-		*Alias
+	var aux struct {
+		Alias
 		// snake_case alternatives for the most commonly used fields
 		FunctionDeclarationsSnake  []*FunctionDeclaration `json:"function_declarations,omitempty"`
 		GoogleSearchSnake          *GoogleSearch          `json:"google_search,omitempty"`
@@ -1120,13 +1120,13 @@ func (t *Tool) UnmarshalJSON(data []byte) error {
 		URLContextSnake            *URLContext            `json:"url_context,omitempty"`
 		ComputerUseSnake           *ToolComputerUse       `json:"computer_use,omitempty"`
 		CodeExecutionSnake         *ToolCodeExecution     `json:"code_execution,omitempty"`
-	}{
-		Alias: (*Alias)(t),
 	}
+	aux.Alias = Alias(*t)
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*t = Tool(aux.Alias)
 
 	// Use snake_case if camelCase wasn't provided
 	if t.FunctionDeclarations == nil && aux.FunctionDeclarationsSnake != nil {
@@ -1268,8 +1268,8 @@ type GenerationConfig struct {
 // camelCase wins when both spellings are present, matching every other alias in this file.
 func (g *GenerationConfig) UnmarshalJSON(data []byte) error {
 	type Alias GenerationConfig
-	aux := &struct {
-		*Alias
+	var aux struct {
+		Alias
 		AudioTimestampSnake       bool                            `json:"audio_timestamp,omitempty"`
 		CandidateCountSnake       int32                           `json:"candidate_count,omitempty"`
 		EnableAffectiveDialogSnak *bool                           `json:"enable_affective_dialog,omitempty"`
@@ -1290,13 +1290,13 @@ func (g *GenerationConfig) UnmarshalJSON(data []byte) error {
 		ThinkingConfigSnake       *GenerationConfigThinkingConfig `json:"thinking_config,omitempty"`
 		TopKSnake                 *int                            `json:"top_k,omitempty"`
 		TopPSnake                 *float64                        `json:"top_p,omitempty"`
-	}{
-		Alias: (*Alias)(g),
 	}
+	aux.Alias = Alias(*g)
 
-	if err := sonic.Unmarshal(data, aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*g = GenerationConfig(aux.Alias)
 
 	// Use snake_case only where the camelCase KEY was absent - see hasJSONKey. Testing the decoded
 	// value instead would treat an explicit false/0/""/[]/null as "not supplied" and let the
@@ -1497,8 +1497,8 @@ func schemaInt64Ptr(value *flexibleSchemaInt64) *int64 {
 // JSON tags and standard numeric JSON Schema constraints used by SDKs.
 func (s *Schema) UnmarshalJSON(data []byte) error {
 	type schemaAlias Schema
-	type schemaWithFlexibleConstraints struct {
-		*schemaAlias
+	var withConstraints struct {
+		schemaAlias
 		MaxItems      *flexibleSchemaInt64 `json:"maxItems,omitempty"`
 		MaxLength     *flexibleSchemaInt64 `json:"maxLength,omitempty"`
 		MaxProperties *flexibleSchemaInt64 `json:"maxProperties,omitempty"`
@@ -1507,13 +1507,11 @@ func (s *Schema) UnmarshalJSON(data []byte) error {
 		MinProperties *flexibleSchemaInt64 `json:"minProperties,omitempty"`
 	}
 
-	var aux schemaAlias
-	withConstraints := schemaWithFlexibleConstraints{schemaAlias: &aux}
-	if err := sonic.Unmarshal(data, &withConstraints); err != nil {
+	if err := schemas.Unmarshal(data, &withConstraints); err != nil {
 		return err
 	}
 
-	*s = Schema(aux)
+	*s = Schema(withConstraints.schemaAlias)
 	s.MaxItems = schemaInt64Ptr(withConstraints.MaxItems)
 	s.MaxLength = schemaInt64Ptr(withConstraints.MaxLength)
 	s.MaxProperties = schemaInt64Ptr(withConstraints.MaxProperties)
@@ -1580,7 +1578,7 @@ func (p *PrebuiltVoiceConfig) UnmarshalJSON(data []byte) error {
 		VoiceNameSnake string `json:"voice_name,omitempty"`
 	}
 	var aux Alias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 	p.VoiceName = aux.VoiceNameCamel
@@ -1613,7 +1611,7 @@ func (v *VoiceConfig) UnmarshalJSON(data []byte) error {
 		PrebuiltVoiceConfigSnake *PrebuiltVoiceConfig `json:"prebuilt_voice_config,omitempty"`
 	}
 	var aux Alias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 	v.PrebuiltVoiceConfig = aux.PrebuiltVoiceConfigCamel
@@ -1671,7 +1669,7 @@ func (s *SpeechConfig) UnmarshalJSON(data []byte) error {
 	}
 
 	var aux Alias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 	s.VoiceConfig = aux.VoiceConfigCamel
@@ -1715,7 +1713,7 @@ func (tc *GenerationConfigThinkingConfig) UnmarshalJSON(data []byte) error {
 	}
 
 	var aux Alias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 
@@ -1808,13 +1806,15 @@ type ToolCall struct {
 // google-genai SDKs emit when these parts are replayed back in a follow-up request.
 func (t *ToolCall) UnmarshalJSON(data []byte) error {
 	type Alias ToolCall
-	aux := struct {
-		*Alias
+	var aux struct {
+		Alias
 		ToolTypeSnake string `json:"tool_type,omitempty"`
-	}{Alias: (*Alias)(t)}
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	}
+	aux.Alias = Alias(*t)
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*t = ToolCall(aux.Alias)
 	if t.ToolType == "" && aux.ToolTypeSnake != "" {
 		t.ToolType = aux.ToolTypeSnake
 	}
@@ -1836,13 +1836,15 @@ type ToolResponse struct {
 // UnmarshalJSON accepts both camelCase and snake_case, matching ToolCall.
 func (t *ToolResponse) UnmarshalJSON(data []byte) error {
 	type Alias ToolResponse
-	aux := struct {
-		*Alias
+	var aux struct {
+		Alias
 		ToolTypeSnake string `json:"tool_type,omitempty"`
-	}{Alias: (*Alias)(t)}
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	}
+	aux.Alias = Alias(*t)
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*t = ToolResponse(aux.Alias)
 	if t.ToolType == "" && aux.ToolTypeSnake != "" {
 		t.ToolType = aux.ToolTypeSnake
 	}
@@ -2015,7 +2017,7 @@ func (p *Part) UnmarshalJSON(data []byte) error {
 	}
 
 	var aux PartAlias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 
@@ -2091,7 +2093,7 @@ func (m *PartMediaResolution) UnmarshalJSON(data []byte) error {
 	}
 
 	var aux PartMediaResolutionAlias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 
@@ -2128,7 +2130,7 @@ func (b *Blob) UnmarshalJSON(data []byte) error {
 	}
 
 	var aux BlobAlias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 
@@ -2231,7 +2233,7 @@ func (f *FileData) UnmarshalJSON(data []byte) error {
 	}
 
 	var aux FileDataAlias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 
@@ -2403,7 +2405,7 @@ type dateJSON civil.Date
 
 func (d *dateJSON) UnmarshalJSON(data []byte) error {
 	m := make(map[string]int)
-	if err := sonic.Unmarshal(data, &m); err != nil {
+	if err := schemas.Unmarshal(data, &m); err != nil {
 		return fmt.Errorf("failed to unmarshal date from map: %w", err)
 	}
 
@@ -2443,16 +2445,16 @@ func (d *dateJSON) MarshalJSON() ([]byte, error) {
 
 func (c *Citation) UnmarshalJSON(data []byte) error {
 	type Alias Citation
-	aux := &struct {
+	var aux struct {
 		PublicationDate *dateJSON `json:"publicationDate,omitempty"`
-		*Alias
-	}{
-		Alias: (*Alias)(c),
+		Alias
 	}
+	aux.Alias = Alias(*c)
 
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*c = Citation(aux.Alias)
 
 	if !reflect.ValueOf(aux.PublicationDate).IsZero() {
 		c.PublicationDate = civil.Date(*aux.PublicationDate)
@@ -2791,16 +2793,16 @@ type GenerateContentResponse struct {
 
 func (g *GenerateContentResponse) UnmarshalJSON(data []byte) error {
 	type Alias GenerateContentResponse
-	aux := &struct {
+	var aux struct {
 		CreateTime *time.Time `json:"createTime,omitempty"`
-		*Alias
-	}{
-		Alias: (*Alias)(g),
+		Alias
 	}
+	aux.Alias = Alias(*g)
 
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
+	*g = GenerateContentResponse(aux.Alias)
 
 	if !reflect.ValueOf(aux.CreateTime).IsZero() {
 		g.CreateTime = time.Time(*aux.CreateTime)
@@ -2941,7 +2943,7 @@ func (g *GeminiBatchStats) UnmarshalJSON(data []byte) error {
 		PendingRequestCount    string `json:"pendingRequestCount"`
 		SuccessfulRequestCount string `json:"successfulRequestCount"`
 	}
-	if err := sonic.Unmarshal(data, &raw); err != nil {
+	if err := schemas.Unmarshal(data, &raw); err != nil {
 		return err
 	}
 	if raw.RequestCount != "" {
@@ -3132,7 +3134,7 @@ func (g *GeminiCountTokensRequest) UnmarshalJSON(data []byte) error {
 		GenerateContentRequest      *GeminiGenerationRequest `json:"generateContentRequest,omitempty"`
 		GenerateContentRequestSnake *GeminiGenerationRequest `json:"generate_content_request,omitempty"`
 	}
-	if err := sonic.Unmarshal(data, &envelope); err != nil {
+	if err := schemas.Unmarshal(data, &envelope); err != nil {
 		return err
 	}
 	g.GenerateContentRequest = envelope.GenerateContentRequest
@@ -3354,7 +3356,7 @@ func (v *VideoImageData) UnmarshalJSON(data []byte) error {
 	}
 
 	var aux VideoImageDataAlias
-	if err := sonic.Unmarshal(data, &aux); err != nil {
+	if err := schemas.Unmarshal(data, &aux); err != nil {
 		return err
 	}
 
@@ -3652,7 +3654,7 @@ func (f *GeminiFileUploadHandlerReqFile) UnmarshalJSON(data []byte) error {
 		DisplayNameSnake string `json:"display_name"`
 	}
 	var alias Alias
-	if err := sonic.Unmarshal(data, &alias); err != nil {
+	if err := schemas.Unmarshal(data, &alias); err != nil {
 		return err
 	}
 	// Prefer camelCase over snake_case

@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/canonical/starlark/starlark"
 	"github.com/mark3labs/mcp-go/mcp"
 
@@ -115,7 +114,7 @@ func (s *StarlarkCodeMode) handleExecuteToolCode(ctx *schemas.BifrostContext, to
 
 	// Parse tool arguments
 	var arguments map[string]interface{}
-	if err := sonic.Unmarshal([]byte(toolCall.Function.Arguments), &arguments); err != nil {
+	if err := schemas.Unmarshal([]byte(toolCall.Function.Arguments), &arguments); err != nil {
 		s.logger.Debug("%s Failed to parse tool arguments: %v", codemcp.CodeModeLogPrefix, err)
 		return nil, fmt.Errorf("failed to parse tool arguments: %v", err)
 	}
@@ -394,7 +393,7 @@ func (s *StarlarkCodeMode) callMCPTool(ctx *schemas.BifrostContext, clientName, 
 				effectiveArgs = map[string]interface{}{}
 			} else {
 				var mutatedArgs map[string]interface{}
-				if err := sonic.Unmarshal([]byte(toolCallReq.Function.Arguments), &mutatedArgs); err != nil {
+				if err := schemas.Unmarshal([]byte(toolCallReq.Function.Arguments), &mutatedArgs); err != nil {
 					return nil, fmt.Errorf("failed to parse modified tool arguments for '%s': %v", effectiveToolName, err)
 				}
 				effectiveArgs = mutatedArgs
