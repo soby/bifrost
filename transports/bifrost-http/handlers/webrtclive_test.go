@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/maximhq/bifrost/core/schemas"
+	"github.com/pion/ice/v4"
+	"github.com/pion/transport/v5/vnet"
 	"github.com/pion/webrtc/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -314,7 +316,7 @@ type webrtcTestPeer struct {
 
 func newWebRTCTestPeer(t *testing.T) *webrtcTestPeer {
 	t.Helper()
-	pc, err := webrtc.NewPeerConnection(webrtc.Configuration{})
+	pc, err := newWebRTCPeerConnection()
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = pc.Close() })
 	return webRTCTestPeerFor(pc)
@@ -371,9 +373,23 @@ func gatheredSDP(t *testing.T, pc *webrtc.PeerConnection, description webrtc.Ses
 // TestLiveWebRTCRelayEndToEnd runs real browser and OpenAI peers through the relay, including a
 // refused update and a browser that leaves before the final usage arrives.
 func TestLiveWebRTCRelayEndToEnd(t *testing.T) {
-	SetLogger(&mockLogger{})
+	// All four peers share a virtual loopback so ICE never depends on host interfaces.
+	network, err := vnet.NewNet(&vnet.NetConfig{})
+	require.NoError(t, err)
+	var settings webrtc.SettingEngine
+	settings.SetNet(network)
+	settings.SetIncludeLoopbackCandidate(true)
+	settings.SetICEMulticastDNSMode(ice.MulticastDNSModeDisabled)
+	settings.SetICETimeouts(webrtcICEDisconnectedTimeout, webrtcICEFailedTimeout, webrtcICEKeepaliveInterval)
+
+	// Neither this test nor its subtests may call t.Parallel while we replace the shared API.
+	// Register the restore first so cleanup joins relay and peer teardown before restoring it.
+	originalAPI := webrtcRelayAPI
+	t.Cleanup(func() { webrtcRelayAPI = originalAPI })
+	webrtcRelayAPI = webrtc.NewAPI(webrtc.WithSettingEngine(settings))
+
 	browser := newWebRTCTestPeer(t)
-	_, err := browser.pc.AddTransceiverFromKind(webrtc.RTPCodecTypeAudio)
+	_, err = browser.pc.AddTransceiverFromKind(webrtc.RTPCodecTypeAudio)
 	require.NoError(t, err)
 	browserDC, err := browser.pc.CreateDataChannel(liveWebRTCDataChannelLabel, nil)
 	require.NoError(t, err)
@@ -415,9 +431,12 @@ func TestLiveWebRTCRelayEndToEnd(t *testing.T) {
 			require.NoError(t, err)
 			return gatheredSDP(t, openai.pc, providerAnswer), nil
 		},
-		onCreate: func(relay *webrtcRelay) { messages.relay = relay },
-		onClose:  func() { closeOnce.Do(func() { close(closed) }) },
-		cancel:   cancel,
+		onCreate: func(relay *webrtcRelay) {
+			messages.relay = relay
+			t.Cleanup(relay.close)
+		},
+		onClose: func() { closeOnce.Do(func() { close(closed) }) },
+		cancel:  cancel,
 	})
 	require.Nil(t, bifrostErr)
 	require.NoError(t, browser.pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answer}))
@@ -451,8 +470,10 @@ func TestLiveWebRTCRelayEndToEnd(t *testing.T) {
 	browser.send(t, update)
 	assert.Equal(t, update, openai.next(t), "a permitted switch still reaches the provider")
 
-	// The browser leaves: Bifrost closes the session upstream and waits for the final usage.
-	require.NoError(t, browser.pc.Close())
+	// The provider can answer session.close while the browser is still closing its ICE sockets.
+	browserClosed := make(chan error, 1)
+	go func() { browserClosed <- browser.pc.Close() }()
+	t.Cleanup(func() { assert.NoError(t, <-browserClosed) })
 	assert.Equal(t, `{"type":"session.close"}`, openai.next(t))
 	openai.send(t, `{"type":"session.closed","reason":"close_requested","usage":{"seconds":40}}`)
 	select {
